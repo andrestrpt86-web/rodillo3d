@@ -54,6 +54,11 @@ a{color:#ffb199}
 #prof{position:fixed;left:10px;right:10px;bottom:10px;height:96px;border-radius:14px;background:var(--panel);width:calc(100% - 20px)}
 #pwr{position:fixed;left:10px;bottom:156px;display:flex;gap:6px}#pwr button{background:var(--panel);min-width:56px;min-height:48px;font:700 18px "Barlow Condensed",sans-serif}
 @media(hover:none){#keys{display:none}}
+#gearw{position:fixed;left:10px;bottom:214px;display:flex;align-items:center;gap:6px;background:var(--panel);border-radius:12px;padding:4px}
+#gearw button{min-width:48px;min-height:48px;font:800 26px "Barlow Condensed",sans-serif;background:rgba(255,255,255,.08)}
+#gearw div{display:flex;flex-direction:column;align-items:center;min-width:64px}#gearw small{font-size:11px;color:var(--mute)}#gearw b{font-size:26px;line-height:1}
+#puw{position:fixed;left:10px;bottom:282px;max-width:250px;display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid #ffd166;border-radius:12px;padding:6px 8px 6px 12px}
+#puw div{display:flex;flex-direction:column}#puw small{font-size:12px;color:var(--mute)}#puw b{font:800 20px "Barlow Condensed",sans-serif;color:#ffd166}
 #keys{position:fixed;left:10px;bottom:116px;background:var(--panel);border-radius:10px;padding:6px 10px;color:var(--mute);font-size:13px}
 #seg{position:fixed;top:146px;left:50%;transform:translateX(-50%);background:var(--panel);border-radius:12px;padding:8px 14px;text-align:center;display:flex;flex-direction:column;gap:2px;min-width:240px;max-width:90vw}
 #seg b{font:800 20px "Barlow Condensed",sans-serif}#seg span{font-size:14px;color:var(--mute)}#seg .gd{color:var(--ok);font-weight:600}#seg .bd{color:#ff8a6b;font-weight:600}#seg .kom{color:#ffd166;font-weight:700}
@@ -61,6 +66,11 @@ a{color:#ffb199}
 #wk .wkh{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
 #wk .wkm{display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:0 8px;margin:4px 0}
 #wk .wkm .num{font-size:40px;line-height:1}#wk .wkm small{color:var(--mute)}
+#libBody .li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+#libBody .li b{display:block}#libBody .li small{color:var(--mute)}#libBody .li .acts{display:flex;gap:6px}
+.zb{display:grid;grid-template-columns:2.2em minmax(0,1fr) 3.6em;gap:6px;align-items:center;font-size:13px;margin:2px 0}.zb i{display:block;height:12px;border-radius:4px}
+#eChart{width:100%;height:150px;display:block;background:rgba(255,255,255,.04);border-radius:10px;margin:8px 0}
+.best{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.best div{background:rgba(255,255,255,.05);border-radius:10px;padding:6px 8px}.best small{display:block;color:var(--mute);font-size:12px}.best b{font:800 22px "Barlow Condensed",sans-serif}
 #wkc{width:100%;height:54px;display:block;margin-top:6px;border-radius:6px;background:rgba(255,255,255,.05)}
 textarea{width:100%;background:#0b1410;border:1px solid var(--line);border-radius:8px;padding:8px;font:15px/1.4 ui-monospace,Menlo,monospace;color:var(--ink)}
 @media(max-width:760px){#wk{width:220px}#seg{top:auto;bottom:170px}}
@@ -73,6 +83,7 @@ textarea{width:100%;background:#0b1410;border:1px solid var(--line);border-radiu
   <button id="bRoute">Rutas</button>
   <button id="bTrainer">Conectar rodillo</button>
   <button id="bHr">Pulsómetro</button>
+  <button id="bClick" title="Mandos Zwift Click para cambiar de marcha">Zwift Click</button>
   <span id="sp"></span>
   <button id="bStrava">Strava</button>
   <button id="bCam" title="Cambiar cámara (tecla C)">Cámara</button>
@@ -99,6 +110,8 @@ textarea{width:100%;background:#0b1410;border:1px solid var(--line);border-radiu
 <div id="side"><canvas id="map"></canvas><div id="riders"><h3>Ciclistas cerca</h3><div id="rList"></div></div></div>
 <canvas id="prof"></canvas>
 <div id="pwr"><button id="pm50" aria-label="Bajar 50 vatios">−50</button><button id="pm10" aria-label="Bajar 10 vatios">−10</button><button id="pp10" aria-label="Subir 10 vatios">+10</button><button id="pp50" aria-label="Subir 50 vatios">+50</button></div>
+<div id="gearw" class="hide"><button id="gDn" aria-label="Bajar marcha">−</button><div><small>Marcha</small><b class="num" id="gNum">11</b><small id="gTxt">50×19</small></div><button id="gUp" aria-label="Subir marcha">+</button></div>
+<div id="puw" class="hide"><div><small id="puLbl">Power-up</small><b id="puName"></b><small id="puDesc"></small></div><button id="puUse" class="pri">Usar (P)</button></div>
 <div id="keys">↑ ↓ potencia · Mayús ×5 · Espacio pausa · C cámara · <span id="fps">– fps</span></div>
 <div id="toast" class="hide"></div>
 
@@ -141,7 +154,7 @@ code{background:#0b1410;padding:1px 5px;border-radius:5px}
     <h1>Pedalea tus rutas en <b>3D</b></h1>
     <p>Carga una ruta (GPX, TCX o FIT de Strava, Komoot, Wikiloc o tu Garmin) y se convierte en una carretera con su altimetría real. La resistencia del rodillo sube y baja con la pendiente.</p>
     <div id="drop">Suelta aquí tu archivo de ruta<br>o
-      <div class="row" style="justify-content:center"><label class="pri btnl" for="file">Elegir archivo</label><button id="bDemo">Probar con ruta de ejemplo</button></div>
+      <div class="row" style="justify-content:center"><label class="pri btnl" for="file">Elegir archivo</label><button id="bLib">Mis rutas y Strava</button><button id="bDemo">Probar con ruta de ejemplo</button></div>
     </div>
     <input type="file" id="file" class="vh">
     <div id="lErr" class="err hide"></div>
@@ -153,7 +166,7 @@ code{background:#0b1410;padding:1px 5px;border-radius:5px}
         <div><small>Pendiente máx.</small><span class="num" id="rMax">0</span> %</div>
       </div>
       <p class="note" id="rNote"></p>
-      <div class="row"><button class="pri" id="bStart">Empezar a rodar</button><button id="bTrainer2">Conectar rodillo</button><button id="bHr2">Pulsómetro</button></div>
+      <div class="row"><button class="pri" id="bStart">Empezar a rodar</button><button id="bTrainer2">Conectar rodillo</button><button id="bHr2">Pulsómetro</button><button id="bClick2">Zwift Click</button></div>
     </div>
     <div id="bt" class="hide"></div>
   </div>
@@ -163,7 +176,11 @@ code{background:#0b1410;padding:1px 5px;border-radius:5px}
   <div class="card">
     <h2>Ajustes</h2>
     <label class="f">Tu peso (kg)<input type="number" id="sRider" min="30" max="150" step="0.5"></label>
-    <label class="f">Peso de la bici (kg)<input type="number" id="sBike" min="5" max="25" step="0.1"></label>
+    <h3>Garaje</h3>
+    <label class="f">Bici<select id="sBikeT"><option value="allround">Carretera polivalente · 7,8 kg</option><option value="escaladora">Escaladora ligera · 6,9 kg (peor en llano)</option><option value="aero">Aero · 8,1 kg (mejor en llano)</option><option value="crono">Contrarreloj · 8,9 kg (la más rápida en llano)</option><option value="gravel">Gravel · 9,4 kg (más rozamiento)</option></select></label>
+    <label class="f">Ruedas<select id="sWheelT"><option value="bajo">Perfil bajo (las más ligeras)</option><option value="medio">Perfil medio 45 mm</option><option value="alto">Perfil alto 65 mm (más aero, +0,3 kg)</option></select></label>
+    <p class="note" id="garNote"></p>
+    <label class="c"><input type="checkbox" id="sVshift"> Cambios virtuales: cambia de marcha en pantalla (botones o teclas Z / X) y el rodillo endurece o suaviza la resistencia</label>
     <label class="f">Dureza del rodillo: <span id="sDiffV"></span><input type="range" id="sDiff" min="0" max="100" step="5"></label>
     <p class="note">Como en Zwift: al 50 % notas la mitad de la pendiente en las piernas. La velocidad en pantalla siempre usa la pendiente real.</p>
     <label class="f">Vista<select id="sView"><option value="auto">Automática</option><option value="3d">3D</option><option value="2d">Ligera</option></select></label>
@@ -175,6 +192,8 @@ code{background:#0b1410;padding:1px 5px;border-radius:5px}
     <p class="note">Cada número es un ciclista que sale contigo y mantiene esa potencia toda la ruta, también en las bajadas. Déjalo vacío si no quieres ninguno.</p>
     <label class="f">Ciclistas variados (0–10)<input type="number" id="sOthers" min="0" max="10" step="1"></label>
     <p class="note">Escaladores, gente que hace series y gente de ritmo cambiante, repartidos por delante y por detrás. Los cambios se aplican al empezar la ruta.</p>
+    <label class="f">Grupo de ritmo (3 ciclistas)<select id="sPace"><option value="0">Sin grupo</option><option value="2">2,0 W/kg</option><option value="2.5">2,5 W/kg</option><option value="3">3,0 W/kg</option><option value="3.5">3,5 W/kg</option><option value="4">4,0 W/kg</option></select></label>
+    <label class="c"><input type="checkbox" id="sPups"> Power-ups: consíguelos en los arcos y cada 3 km</label>
     <label class="c"><input type="checkbox" id="sGhost"> Correr contra el fantasma de mi mejor tiempo en la ruta</label>
     <h3>Strava</h3>
     <label class="c"><input type="checkbox" id="sAuto"> Subir la salida a Strava automáticamente al acabar la ruta</label>
@@ -234,10 +253,20 @@ code{background:#0b1410;padding:1px 5px;border-radius:5px}
   </div>
 </div>
 
+<div class="ov hide" id="ovLib">
+  <div class="card" style="width:min(760px,100%)">
+    <h2>Rutas</h2>
+    <div class="row" role="tablist"><button id="tLib" class="pri">Guardadas</button><button id="tStr">De mi Strava</button><button id="tHis">Historial</button></div>
+    <div id="libBody"></div>
+    <div class="row"><button id="libClose">Cerrar</button></div>
+  </div>
+</div>
+
 <div class="ov hide" id="ovEnd">
   <div class="card">
     <h1 id="eTitle">¡Ruta completada!</h1>
     <div class="stats" id="eStats"></div>
+    <div id="eAna"></div>
     <div id="eSeg"></div>
     <div id="eStrava" class="stv hide"></div>
     <div class="row"><button class="pri" id="bUp">Subir a Strava</button><button id="bExport">Descargar TCX</button><button id="bResume" class="hide">Seguir rodando</button><button id="bAgain">Repetir ruta</button><button id="bOther">Otra ruta</button></div>
@@ -251,7 +280,7 @@ code{background:#0b1410;padding:1px 5px;border-radius:5px}
 const $=s=>document.querySelector(s);
 const R=6371000,D2R=Math.PI/180;
 const fmt=(v,d=0)=>v.toLocaleString('es-ES',{minimumFractionDigits:d,maximumFractionDigits:d});
-const set={rider:75,bike:8.5,diff:50,lane:1.6,cam:0,fixed:'150, 180, 210, 250',others:6,autoUp:true,actName:'',quality:'auto',view:'auto',ftp:200,erg:true,ghost:true};
+const set={rider:75,bike:8.5,diff:50,lane:1.6,cam:0,fixed:'150, 180, 210, 250',others:6,autoUp:true,actName:'',quality:'auto',view:'auto',ftp:200,erg:true,ghost:true,bikeT:'allround',wheelT:'medio',vshift:true,gear:11,pace:'0',pups:true};
 try{Object.assign(set,JSON.parse(localStorage.getItem('rodillo3d')||'{}'))}catch(e){}
 const saveSet=()=>{try{localStorage.setItem('rodillo3d',JSON.stringify(set))}catch(e){}};
 let toastT=0;
@@ -370,7 +399,7 @@ function buildRoute(pts,name){
   for(let i=0;i<n;i++){const a=Math.max(0,i-kg),b=Math.min(n-1,i+kg);g[i]=Math.max(-.25,Math.min(.25,(e[b]-e[a])/((b-a)*step)))}
   let up=0,mn=1e9,mx=-1e9,gmax=0;
   for(let i=0;i<n;i++){if(i&&e[i]>e[i-1])up+=e[i]-e[i-1];mn=Math.min(mn,e[i]);mx=Math.max(mx,e[i]);gmax=Math.max(gmax,g[i])}
-  const r={n,step,total:(n-1)*step,x,z,e,g,lat:LA,lon:LO,name,up,minE:mn,maxE:mx,gmax,noEle:!has};
+  const r={n,step,total:(n-1)*step,x,z,e,g,lat:LA,lon:LO,name,up,minE:mn,maxE:mx,gmax,noEle:!has,lat0,lon0,kx,kz};
   r.climbs=detectClimbs(r);return r;
 }
 function detectClimbs(r){
@@ -474,7 +503,30 @@ function ribbon(r,offA,offB,dyA,dyB,vlen){
   g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));
   g.setIndex(new THREE.BufferAttribute(idx,1));g.computeVertexNormals();return g;
 }
-function buildTerrain(r,grp){
+async function fetchDEM(r,ox,oz,W,H,cell){
+  try{
+    const toLL=(x,z)=>[r.lat0-z/r.kz,r.lon0+x/r.kx],[latN,lonW]=toLL(ox,oz),[latS,lonE]=toLL(ox+(W-1)*cell,oz+(H-1)*cell),latC=(latN+latS)/2;
+    let z=Math.max(8,Math.min(13,Math.round(Math.log2(156543.03*Math.cos(latC*D2R)/cell))));
+    const tx=lon=>(lon+180)/360*2**z,ty=lat=>{const rl=lat*D2R;return(1-Math.log(Math.tan(rl)+1/Math.cos(rl))/Math.PI)/2*2**z};
+    let x0,x1,y0,y1;const calc=()=>{x0=Math.floor(tx(lonW));x1=Math.floor(tx(lonE));y0=Math.floor(ty(latN));y1=Math.floor(ty(latS))};
+    calc();while((x1-x0+1)*(y1-y0+1)>48&&z>8){z--;calc()}
+    const tiles=new Map(),ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),20000),jobs=[];
+    for(let X=x0;X<=x1;X++)for(let Y=y0;Y<=y1;Y++)jobs.push((async()=>{
+      const res=await fetch(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${X}/${Y}.png`,{signal:ctl.signal});
+      if(!res.ok)throw new Error('relieve '+res.status);
+      const bm=await createImageBitmap(await res.blob(),{colorSpaceConversion:'none',premultiplyAlpha:'none'});
+      const cv=document.createElement('canvas');cv.width=256;cv.height=256;const cx=cv.getContext('2d',{willReadFrequently:true});cx.drawImage(bm,0,0);
+      const d=cx.getImageData(0,0,256,256).data,a=new Float32Array(65536);
+      for(let i=0;i<65536;i++)a[i]=d[i*4]*256+d[i*4+1]+d[i*4+2]/256-32768;
+      tiles.set(X+','+Y,a);
+    })());
+    await Promise.all(jobs);clearTimeout(to);
+    const smp=(px,py)=>{const X=Math.floor(px/256),Y=Math.floor(py/256),t=tiles.get(X+','+Y);if(!t)return NaN;return t[Math.min(255,Math.max(0,Math.floor(py-Y*256)))*256+Math.min(255,Math.max(0,Math.floor(px-X*256)))]};
+    return(lat,lon)=>{const fx=tx(lon)*256-.5,fy=ty(lat)*256-.5,ix=Math.floor(fx),iy=Math.floor(fy),u=fx-ix,v=fy-iy;
+      const a=smp(ix,iy),b=smp(ix+1,iy),c=smp(ix,iy+1),d=smp(ix+1,iy+1);return(a*(1-u)+b*u)*(1-v)+(c*(1-u)+d*u)*v};
+  }catch(e){console.warn('DEM',e);return null}
+}
+async function buildTerrain(r,grp){
   let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;
   for(let i=0;i<r.n;i++){x0=Math.min(x0,r.x[i]);x1=Math.max(x1,r.x[i]);z0=Math.min(z0,r.z[i]);z1=Math.max(z1,r.z[i])}
   const M=2600,span=Math.max(x1-x0,z1-z0)+2*M;
@@ -494,7 +546,20 @@ function buildTerrain(r,grp){
   }
   const hgt=new Float32Array(N),relief=r.maxE-r.minE,amp=Math.min(240,35+relief*.4);
   const nearR=cell*1.5+10,drop=1.6+cell*.025,rampL=320+cell*2;
-  for(let gz=0;gz<H;gz++)for(let gx=0;gx<W;gx++){
+  const dem=r.noEle?null:await fetchDEM(r,ox,oz,W,H,cell);r.realTerrain=!!dem;
+  const water=dem?new Uint8Array(N):null;
+  if(dem){
+    const off=new Float32Array(r.n);for(let i=0;i<r.n;i++){const v=dem(r.lat[i],r.lon[i]);off[i]=isFinite(v)?v-r.e[i]:0}
+    const rl2=120+cell*1.5;
+    for(let gz=0;gz<H;gz++)for(let gx=0;gx<W;gx++){
+      const c=gz*W+gx,px=ox+gx*cell,pz=oz+gz*cell,k=near[c],base=r.e[k]-drop;
+      let real=dem(r.lat0-pz/r.kz,r.lon0+px/r.kx);
+      if(!isFinite(real)){hgt[c]=base;continue}
+      if(real<.5)water[c]=1;
+      real-=off[k]*(1-sstep(dist[c]/900));
+      hgt[c]=base+sstep((dist[c]-nearR)/rl2)*(real-base);
+    }
+  }else for(let gz=0;gz<H;gz++)for(let gx=0;gx<W;gx++){
     const c=gz*W+gx,px=ox+gx*cell,pz=oz+gz*cell,ramp=sstep((dist[c]-nearR)/rampL);
     const h1=fbm(px/700+11,pz/700+5),h2=fbm(px/2600+3,pz/2600+9);
     hgt[c]=r.e[near[c]]-drop+ramp*amp*(.3*h1+.85*h2-.3);
@@ -519,6 +584,7 @@ function buildTerrain(r,grp){
       const slope=1-nrm[c*3+1];
       if(slope>.22)col.lerp(rock,sstep((slope-.22)*5));
       if(y>2300)col.lerp(snow,sstep((y-2300)/300));
+      if(water&&water[c])col.setHex(0x3d7fb0);
       cl[k]=col.r;cl[k+1]=col.g;cl[k+2]=col.b;k+=3;
     }
     const ix=new Uint32Array(w*h*6);k=0;
@@ -615,10 +681,10 @@ function buildProps(r,T,grp){
   for(const o of all.filter(o=>o.k==='km')){const g=new THREE.Group();const pm=new THREE.Mesh(postG,postM);g.add(pm);const sp=new THREE.Sprite(kmMat(o.n));sp.scale.set(1.5,.75,1);sp.position.set(0,1.6,0);g.add(sp);g.position.set(o.x,o.y,o.z);grp.add(g);treeSegs.push({x:o.x,z:o.z,r:2,ms:[g],near:500})}
   for(const o of all.filter(o=>o.k==='arch'))arch(r,o.d,o.txt,grp);
 }
-function buildWorld(r){
+async function buildWorld(r){
   disposeWorld();treeSegs=[];
   const grp=new THREE.Group();
-  terrain=buildTerrain(r,grp);
+  terrain=await buildTerrain(r,grp);
   const road=new THREE.Mesh(ribbon(r,-3.6,3.6,.12,.12,10),new THREE.MeshLambertMaterial({map:roadTexture(),side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}));
   const ws=3+terrain.cell*.08,sd=2.2+terrain.cell*.035,skm=new THREE.MeshLambertMaterial({color:0x6b8a42,side:THREE.DoubleSide});
   const flat=g=>{const n=g.attributes.normal;for(let i=0;i<n.count;i++)n.setXYZ(i,0,1,0);return g};
@@ -648,6 +714,16 @@ const V=(x,y,z)=>new THREE.Vector3(x,y,z);
 const BB=V(0,.27,-.03),SEAT=V(0,.9,-.23),HT=V(0,.82,.4),HB=V(0,.64,.44),RH=V(0,.34,-.5),FH=V(0,.34,.5),
   HIP=V(0,.97,-.21),SHC=V(0,1.3,.27),NECK=V(0,1.36,.35),HEAD=V(0,1.45,.44);
 const tmpD=new THREE.Vector3();
+const BIKES={
+  allround:{n:'Carretera polivalente',kg:7.8,cda:0,crr:.004,col:0x2b2f36},
+  escaladora:{n:'Escaladora ligera',kg:6.9,cda:.008,crr:.004,col:0xd9dde2},
+  aero:{n:'Aero',kg:8.1,cda:-.018,crr:.004,col:0x14161a},
+  crono:{n:'Contrarreloj',kg:8.9,cda:-.06,crr:.004,col:0xc21f3a},
+  gravel:{n:'Gravel',kg:9.4,cda:.02,crr:.0055,col:0x6b7a4a}};
+const WHEELS={bajo:{n:'Perfil bajo',kg:0,cda:0,deep:0},medio:{n:'Perfil medio (45 mm)',kg:.15,cda:-.006,deep:.045},alto:{n:'Perfil alto (65 mm)',kg:.3,cda:-.011,deep:.065}};
+const gear=()=>({b:BIKES[set.bikeT]||BIKES.allround,w:WHEELS[set.wheelT]||WHEELS.medio});
+function bikeKg(){const g=gear();return Math.round((g.b.kg+g.w.kg)*10)/10}
+function myCdA(){const g=gear();return .32+g.b.cda+g.w.cda}
 let skinI=0;
 function makeRider(jersey,opt={}){
   const g=new THREE.Group(),mJ=LM(jersey),wheels=[],skin=LM(opt.skin||SKINS[(skinI++)%SKINS.length]),frame=opt.frame?LM(opt.frame):(skinI%2?MAT.f:MAT.f2);
@@ -660,6 +736,7 @@ function makeRider(jersey,opt={}){
   for(const z of[RH.z,FH.z]){const w=new THREE.Group();w.position.set(0,.34,z);
     const t=new THREE.Mesh(GEO.tire,MAT.k);t.rotation.y=Math.PI/2;w.add(t);const rm=new THREE.Mesh(GEO.rim,MAT.rim);rm.rotation.y=Math.PI/2;w.add(rm);
     const hb=new THREE.Mesh(GEO.hub,MAT.rim);hb.rotation.z=Math.PI/2;w.add(hb);
+    if(opt.deep){const dr=new THREE.Mesh(new THREE.RingGeometry(.312-opt.deep,.312,32),new THREE.MeshLambertMaterial({color:0x1b1b1d,side:THREE.DoubleSide}));dr.rotation.y=Math.PI/2;w.add(dr)}
     for(let k=0;k<8;k++){const sp=new THREE.Mesh(GEO.spoke,MAT.rim);sp.rotation.x=k*Math.PI/8;w.add(sp)}g.add(w);wheels.push(w)}
   // cuadro
   [[BB,SEAT,.022],[BB,HB,.026],[SEAT.clone().add(V(0,-.08,.02)),HT,.02],[BB,RH,.016],[SEAT.clone().add(V(0,-.08,.02)),RH,.014],[HB,FH,.018],[HB,HT,.024]].forEach(([a,b,r])=>place(seg(GEO.tube,frame,r),a,b));
@@ -704,12 +781,13 @@ function makeRider(jersey,opt={}){
   const hx2=c=>'#'+c.toString(16).padStart(6,'0');
   return {g,wheels,pose,mJ,skin2:hx2(skin.color.getHex()),helm2:hx2(helmM.color.getHex())};
 }
-const me=makeRider(0xff5a2b,{skin:0xe8b996,helmet:0xffffff,frame:0x2b2f36});scene.add(me.g);me.g.visible=false;
+let me=makeRider(0xff5a2b,{skin:0xe8b996,helmet:0xffffff,frame:gear().b.col,deep:gear().w.deep});scene.add(me.g);me.g.visible=false;
+function rebuildMe(){const v=me.g.visible;scene.remove(me.g);me=makeRider(0xff5a2b,{skin:0xe8b996,helmet:0xffffff,frame:gear().b.col,deep:gear().w.deep});scene.add(me.g);me.g.visible=v}
 
 /* ---------- ciclistas virtuales ---------- */
 const BOT_NAMES=['Marta','Iñaki','Lucía','Jordi','Paco','Carmen','Rubén','Ainhoa','Sergio','Nuria','Álex','Bea','Txema','Rocío','Dani','Irene','Mikel','Sara'];
 const BOT_COLS=[0x2f7de1,0xf2c230,0x9b4dd1,0x1fae6a,0xe23d6a,0x00a3b4,0x8a5a2b,0xff8fb1,0x3b3b98,0xb7d300,0x222222,0xeeeeee,0x7a1f1f,0x5ab4ff,0xff9f1c,0x2ec4b6,0x6a4c93,0xc9184a];
-const TYPE_TXT={fija:'fijos',escalador:'escalador',intervalos:'series',variable:'ritmo variable'};
+const TYPE_TXT={fija:'fijos',escalador:'escalador',intervalos:'series',variable:'ritmo variable',grupo:'grupo de ritmo'};
 let bots=[];
 function parseWatts(s){return String(s||'').split(/[,;\s]+/).map(Number).filter(w=>w>=50&&w<=600).slice(0,8)}
 function labelSprite(){
@@ -722,7 +800,7 @@ function drawLabel(b){
   x.fillStyle='rgba(14,22,18,.82)';x.beginPath();x.roundRect?x.roundRect(4,6,248,52,14):x.rect(4,6,248,52);x.fill();
   x.fillStyle='#'+b.col.toString(16).padStart(6,'0');x.fillRect(16,20,22,22);
   x.fillStyle='#fff';x.font='700 30px "Barlow Condensed",Barlow,sans-serif';x.textBaseline='middle';
-  x.fillText(`${b.n} · ${Math.round(b.P)} W`,48,33);t.needsUpdate=true;
+  x.fillText(b.flat>S.t?`${b.n} · ¡pinchazo!`:`${b.n} · ${Math.round(b.P)} W`,48,33);t.needsUpdate=true;
 }
 function clearBots(){bots.forEach(b=>{scene.remove(b.m.g);b.m.mJ.dispose();b.lab.material.map.dispose();b.lab.material.dispose()});bots=[]}
 function makeBots(){
@@ -731,22 +809,29 @@ function makeBots(){
   parseWatts(set.fixed).forEach(w=>defs.push({type:'fija',w}));
   const kinds=['escalador','intervalos','variable'],no=Math.max(0,Math.min(10,set.others|0));
   for(let i=0;i<no;i++)defs.push({type:kinds[i%3],w:Math.round(170+rnd()*100)});
+  const pace=parseFloat(set.pace)||0;
+  if(pace>0)for(let k=0;k<3;k++)defs.push({type:'grupo',wkg:pace,k});
   const lanes=[-2.7,-1.6,-.5,.6,1.6,2.7].filter(l=>Math.abs(l-set.lane)>.8);
   let fixedI=0,otherI=0;
   defs.forEach((d,i)=>{
-    const col=BOT_COLS[i%BOT_COLS.length],m=makeRider(col);scene.add(m.g);
+    const col=d.type==='grupo'?0x00a3b4:BOT_COLS[i%BOT_COLS.length],m=makeRider(col,{deep:[0,.045,.065][Math.floor(rnd()*3)]});scene.add(m.g);
     let d0=0,delay=0;
-    if(d.type==='fija'){d0=Math.min(30,4+fixedI*5);fixedI++}
+    if(d.type==='grupo'){d0=12+d.k*2.5}
+    else if(d.type==='fija'){d0=Math.min(30,4+fixedI*5);fixedI++}
     else if(otherI++%2===0){d0=Math.min(route.total*.45,250+rnd()*Math.min(12000,route.total*.4))}
     else{delay=20+rnd()*220}
-    const b={n:BOT_NAMES[i%BOT_NAMES.length],col,type:d.type,w:d.w,kg:(d.type==='escalador'?58:64)+rnd()*20,d:d0,v:d.type==='fija'?0:6,delay,lane:lanes[i%lanes.length],m,t:0,rw:1,P:d.w,crank:rnd()*6,lab:labelSprite(),done:false,draft:false};
+    const kg=d.type==='grupo'?68+rnd()*8:(d.type==='escalador'?58:64)+rnd()*20;if(d.type==='grupo')d.w=Math.round(d.wkg*kg);
+    const b={n:d.type==='grupo'?['Ritmo','Grupeta','Rueda'][d.k]+' '+String(d.wkg).replace('.',',')+' W/kg':BOT_NAMES[i%BOT_NAMES.length],col,type:d.type,w:d.w,kg,d:d0,v:d.type==='fija'?0:6,delay,lane:lanes[i%lanes.length],m,t:0,rw:1,P:d.w,crank:rnd()*6,lab:labelSprite(),done:false,draft:false};
+    if(d.type==='grupo'){b.gk=d.k;b.lane=[set.lane>0?-.6:.6,set.lane>0?-1.7:1.7,set.lane>0?-.6:.6][d.k]}
     m.g.add(b.lab);drawLabel(b);bots.push(b);
   });
+  const grp=bots.filter(b=>b.type==='grupo');grp.forEach(b=>{if(b.gk>0)b.lead=grp[b.gk-1]});
 }
 function botPower(b,g,dt){
   b.t+=dt;
   switch(b.type){
     case 'fija':return b.w;
+    case 'grupo':{if(!b.lead)return b.w;const gap=b.lead.d-b.d-2.2;return Math.max(0,Math.min(b.w*1.8,b.w+gap*25-(b.v-b.lead.v)*60))}
     case 'escalador':return g<-.03?b.w*.35:g>.03?b.w*1.2:b.w*.9;
     case 'intervalos':return g<-.04?b.w*.3:(b.t%300)<60?b.w*1.45:b.w*.85;
     default:b.rw+=(Math.random()-.5)*dt*.25+(1-b.rw)*dt*.03;b.rw=Math.max(.8,Math.min(1.2,b.rw));return g<-.04?b.w*.4:b.w*b.rw;
@@ -756,11 +841,11 @@ function botPower(b,g,dt){
 /* ---------- estado y física ---------- */
 const S={gs:[],dist:0,v:0,run:false,t:0,up:0,lastE:null,work:0,crank:0,sim:150,src:'teclado',pIn:0,cIn:0,hIn:0,tP:0,tC:0,tH:0,rec:[],lastRec:0,done:false,draft:false,uploaded:false};
 function power(now){if(S.src==='teclado')return S.sim;return now-S.tP<3000?Math.max(0,S.pIn):0}
-function cadence(now){if(now-S.tC<3000)return S.cIn;if(S.src==='teclado')return S.sim>0?Math.round(78+S.sim/25):0;return 0}
+function cadence(now){if(now-S.tC<3000)return S.cIn;if(S.src==='teclado'){if(!(S.sim>0))return 0;if(set.vshift&&S.v>.5)return Math.max(40,Math.min(130,Math.round(S.v/(2.1*GEARS[set.gear])*60)));return Math.round(78+S.sim/25)}return 0}
 const CDA=.32;
-function advance(o,P,m,dt){
+function advance(o,P,m,dt,cda=CDA,crr=.004){
   const p=at(route,o.d),th=Math.atan(p.g);
-  const F=m*9.81*(.004*Math.cos(th)+Math.sin(th))+.5*1.225*CDA*(o.draft?.7:1)*o.v*o.v;
+  const F=m*9.81*(crr*Math.cos(th)+Math.sin(th))+.5*1.225*cda*(o.draft?.7:1)*o.v*o.v;
   const a=(P/Math.max(o.v,.5)-F)/(m+1.2);
   o.v=Math.max(0,o.v+a*dt);o.d=Math.min(route.total,o.d+o.v*dt);return p.g;
 }
@@ -773,9 +858,10 @@ function drafting(d,self){
 }
 function physics(dt,now){
   const wc=wkCur();if(wc&&S.src==='teclado')S.sim=wc.target;
-  const P=power(now),m=set.rider+set.bike,d0=S.dist;
-  S.draft=drafting(S.dist,'me');
-  const u={d:S.dist,v:S.v,draft:S.draft};advance(u,P,m,dt);S.dist=u.d;S.v=u.v;
+  const P=power(now),pu=PU.active&&PU.until>S.t?PU.active:null,m=set.rider+bikeKg()-(pu==='pluma'?8:0),d0=S.dist;
+  S.draft=pu==='rebufo'||drafting(S.dist,'me');
+  const u={d:S.dist,v:S.v,draft:S.draft};advance(u,P,m,dt,myCdA()*(pu==='aero'?.75:1),gear().b.crr);S.dist=u.d;S.v=u.v;
+  puCheck(d0,S.dist);
   S.t+=dt;S.work+=P*dt;
   while(S.gs.length<=S.t)S.gs.push(Math.round(S.dist*10)/10);
   segMe(d0,S.dist,dt);
@@ -784,7 +870,7 @@ function physics(dt,now){
     if(b.done)continue;
     if(b.t<b.delay){b.t+=dt;continue}
     b.draft=drafting(b.d,b);
-    const g=at(route,b.d).g,bd0=b.d;b.P=botPower(b,g,dt);advance(b,b.P,b.kg+8,dt);segBot(b,bd0,b.d,dt);
+    const g=at(route,b.d).g,bd0=b.d;b.P=b.flat>S.t?0:botPower(b,g,dt);if(b.flat>S.t)b.v*=Math.max(0,1-dt*1.5);advance(b,b.P,b.kg+8,dt);segBot(b,bd0,b.d,dt);
     if(b.d>=route.total-.5){b.done=true;b.v=0}
   }
   if(now-S.lastRec>=1000){S.lastRec=now;const q=at(route,S.dist);S.rec.push({t:Date.now(),lat:q.lat,lon:q.lon,e:q.e,d:S.dist,p:Math.round(P),c:Math.round(cadence(now)),h:now-S.tH<5000?S.hIn:0,v:S.v})}
@@ -854,6 +940,8 @@ function drawHud(now){
   const gE=$('#hG');gE.textContent=`${fmt(p.g*100,1)} %`;gE.style.color=gradeCol(p.g);
   $('#srcLbl').textContent=S.src==='teclado'?'Potencia (teclado)':'Potencia (rodillo)';
   $('#pwr').classList.toggle('hide',S.src!=='teclado'||!route);
+  $('#gearw').classList.toggle('hide',!(set.vshift&&route&&!(wkCur()&&set.erg&&BT.cp)));$('#gNum').textContent=set.gear+1;$('#gTxt').textContent=gearLabel(set.gear);
+  puPanel();
   $('#draft').classList.toggle('hide',!(S.draft&&S.run));
   const gw=$('#hGw');if(GH.data&&route){gw.classList.remove('hide');const gg=ghostGap(),el=$('#hGh');if(gg==null){el.textContent='llegó';el.style.color=''}else{el.textContent=(gg>0?'+':'−')+tfmt(Math.abs(gg));el.style.color=gg>0?'#ff8a6b':'#46d98a'}}else gw.classList.add('hide');
   segPanel();wkPanel(P);
@@ -886,7 +974,7 @@ function btError(e){
   if(e&&(e.name==='SecurityError'||e.name==='NotAllowedError'))toast('Aquí no se permite Bluetooth. Abre el simulador en Google Chrome con rodillo3d.py (o el archivo Rodillo3D.html).',8000);
   else toast('No se pudo conectar: '+(e&&e.message||e),6000);
 }
-function noBT(){if(navigator.bluetooth)return false;toast('Este navegador no tiene Bluetooth web. Usa Google Chrome o Microsoft Edge en el ordenador (Safari no lo admite).',8000);return true}
+function noBT(){if(navigator.bluetooth)return false;toast('Este navegador no tiene Bluetooth web. En el iPad usa Bluefy; en el ordenador, Google Chrome o Microsoft Edge (Safari no lo admite).',8000);return true}
 function onBike(dv){
   const now=performance.now(),f=dv.getUint16(0,true),L=dv.byteLength;let o=2;
   if(!(f&1))o+=2;if(f&2)o+=2;
@@ -936,6 +1024,44 @@ async function connectHR(){
     $('#bHr').textContent='✓ '+(dev.name||'Pulsómetro');$('#bHr2').textContent='✓ '+(dev.name||'Pulsómetro');toast('Pulsómetro conectado.');
   }catch(e){btError(e)}
 }
+/* ---------- mandos Zwift Click (protocolo no oficial) ---------- */
+const ZB='-19ca-4651-86e5-fa29dcdd09d1',ZU=n=>`0000000${n}${ZB}`,CLK={devs:[]};
+function pbFields(b,i){const f={};while(i<b.length){let k=0,sh=0,x;do{x=b[i++];k|=(x&127)<<sh;sh+=7}while(x&128&&i<b.length);const fn=k>>>3,wt=k&7;
+  if(wt===0){let v=0,m=1;do{x=b[i++];v+=(x&127)*m;m*=128}while(x&128&&i<b.length);f[fn]=v}
+  else if(wt===2){let L=0,sh2=0;do{x=b[i++];L|=(x&127)<<sh2;sh2+=7}while(x&128);i+=L}
+  else if(wt===5)i+=4;else if(wt===1)i+=8;else break}return f}
+function clickMsg(dv,st){
+  const b=new Uint8Array(dv.buffer,dv.byteOffset,dv.byteLength);if(!b.length)return;
+  let up=false,dn=false;
+  if(b[0]===0x37){const f=pbFields(b,1);up=!f[1];dn=!f[2]}           // Click v1: 0 = pulsado
+  else if(b[0]===0x23){const f=pbFields(b,1),m=f[1];if(m==null)return;   // Click v2 derecho: bits a 0 = pulsado
+    up=!(m&0x1000);dn=!(m&0x10)||!(m&0x20)||!(m&0x40)||!(m&0x80)}
+  else return;
+  if(up&&!st.up)clickShift(1);if(dn&&!st.dn)clickShift(-1);st.up=up;st.dn=dn;
+}
+function clickShift(d){if(!set.vshift){toast('Activa los cambios virtuales en Ajustes para usar el Zwift Click.');return}shift(d);if(typeof gearPanel==='function')gearPanel()}
+async function clickLink(dev,st){
+  const srv=await dev.gatt.connect();let ch={};
+  for(const sv of await srv.getPrimaryServices()){try{for(const c of await sv.getCharacteristics())ch[c.uuid]=c}catch(e){}}
+  const w=ch[ZU(3)];if(!w)throw new Error('este mando no parece un Zwift Click');
+  for(const n of [2,4]){const c=ch[ZU(n)];if(c){c.addEventListener('characteristicvaluechanged',e=>clickMsg(e.target.value,st));await c.startNotifications()}}
+  const ride=new TextEncoder().encode('RideOn');
+  if(w.writeValueWithoutResponse)await w.writeValueWithoutResponse(ride);else await w.writeValue(ride);
+}
+async function connectClick(){
+  if(noBT())return;
+  try{
+    const dev=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'Zwift'},{manufacturerData:[{companyIdentifier:0x094A}]}],optionalServices:[ZU(1),0xfc82,'battery_service','device_information']});
+    if(CLK.devs.includes(dev)){toast('Ese mando ya está conectado.');return}
+    const st={up:false,dn:false};await clickLink(dev,st);CLK.devs.push(dev);
+    dev.addEventListener('gattserverdisconnected',()=>{toast('El Zwift Click se ha dormido o desconectado. Pulsa un botón del mando para reconectar.',5000);
+      const retry=async k=>{try{await clickLink(dev,st);toast('Zwift Click reconectado.')}catch(e){if(k<40)setTimeout(()=>retry(k+1),3000)}};setTimeout(()=>retry(0),1500)});
+    const t='✓ Click'+(CLK.devs.length>1?' ×'+CLK.devs.length:'');$('#bClick').textContent=t;$('#bClick2').textContent=t;
+    toast('Zwift Click conectado: «+» sube de marcha y «−» baja. Si tienes dos mandos, pulsa otra vez el botón para conectar el segundo.',7000);
+  }catch(e){btError(e)}
+}
+$('#bClick').onclick=$('#bClick2').onclick=connectClick;
+
 function sendGrade(now){
   if(!BT.cp||!route)return;
   const wc=wkCur();
@@ -944,11 +1070,11 @@ function sendGrade(now){
     if(key===BT.lastG&&now-BT.lastSend<5000)return;if(now-BT.lastSend<1000)return;
     BT.lastG=key;BT.lastSend=now;const b=new DataView(new ArrayBuffer(3));b.setUint8(0,0x05);b.setInt16(1,v,true);const cp=BT.cp;btq(()=>write(cp,b.buffer));return;
   }
-  const g=S.run?at(route,S.dist).g*set.diff/100:0,v=Math.round(Math.max(-.1,Math.min(.2,g))*10000),cw=S.draft&&S.run?27:39;
-  const key=v*100+cw;
+  const g=S.run?at(route,S.dist).g*set.diff/100+gearOffset():0,v=Math.round(Math.max(-.1,Math.min(.2,g))*10000),pu=PU.active&&PU.until>S.t?PU.active:null,cw=Math.round(1.225*myCdA()*(S.draft&&S.run?.7:1)*(pu==='aero'?.75:1)*100),crr=Math.round(gear().b.crr*10000);
+  const key=v*10000+cw*100+crr;
   if(key===BT.lastG&&now-BT.lastSend<5000)return;if(now-BT.lastSend<1000)return;
   BT.lastG=key;BT.lastSend=now;
-  const b=new DataView(new ArrayBuffer(7));b.setUint8(0,0x11);b.setInt16(1,0,true);b.setInt16(3,v,true);b.setUint8(5,40);b.setUint8(6,cw);
+  const b=new DataView(new ArrayBuffer(7));b.setUint8(0,0x11);b.setInt16(1,0,true);b.setInt16(3,v,true);b.setUint8(5,crr);b.setUint8(6,cw);
   const cp=BT.cp;btq(()=>write(cp,b.buffer));
 }
 
@@ -1017,12 +1143,12 @@ async function sdCallback(){
   if(!(q.get('scope')||'').includes('activity:write')){toast('Falta el permiso para subir actividades. Vuelve a autorizar y deja marcada esa casilla.',8000);return}
   const c=sd.get();
   try{const j=await sdToken({client_id:c.id,client_secret:c.sec,code:q.get('code'),grant_type:'authorization_code'});
-    const a=j.athlete||{};Object.assign(c,{access:j.access_token,refresh:j.refresh_token,exp:j.expires_at,athlete:`${a.firstname||''} ${a.lastname||''}`.trim()});sd.put(c);
+    const a=j.athlete||{};Object.assign(c,{access:j.access_token,refresh:j.refresh_token,exp:j.expires_at,scope:q.get('scope')||'',aid:a.id||c.aid,athlete:`${a.firstname||''} ${a.lastname||''}`.trim()});sd.put(c);
     toast('¡Strava conectado!');await stravaStatus();
   }catch(e){toast('Strava no aceptó la conexión: '+e.message+'. Revisa el ID y el secreto.',8000)}
 }
 async function stravaStatus(){
-  if(DIRECT){const c=sd.get();Object.assign(ST,{helper:true,configured:!!(c.id&&c.sec),connected:!!c.refresh,athlete:c.athlete||''});renderStrava();return}
+  if(DIRECT){const c=sd.get();Object.assign(ST,{helper:true,configured:!!(c.id&&c.sec),connected:!!c.refresh,athlete:c.athlete||'',scope:c.scope||''});renderStrava();return}
   if(!isLocal){renderStrava();return}
   try{const r=await fetch('/strava/status',{cache:'no-store'});if(r.ok)Object.assign(ST,await r.json())}catch(e){}
   renderStrava();
@@ -1043,7 +1169,7 @@ function stErr(m){const e=$('#stErr');if(!m){e.classList.add('hide');return}e.te
 function openStrava(){stErr('');if(DIRECT){$('#stDom').textContent=location.hostname;$('#stWeb').textContent=location.origin;$('#stWhere').textContent='Se guardan solo en este dispositivo.'}stravaStatus();$('#ovStrava').classList.remove('hide')}
 function authorize(){
   if(DIRECT){const c=sd.get(),st=Math.random().toString(36).slice(2);try{sessionStorage.setItem('rodillo3d_state',st)}catch(e){}
-    location.href=SA+'/oauth/authorize?'+new URLSearchParams({client_id:c.id,response_type:'code',redirect_uri:backURL(),approval_prompt:'auto',scope:'read,activity:write',state:st});return}
+    location.href=SA+'/oauth/authorize?'+new URLSearchParams({client_id:c.id,response_type:'code',redirect_uri:backURL(),approval_prompt:'force',scope:'read,read_all,activity:write',state:st});return}
   const w=window.open('/strava/login','_blank');if(!w)location.href='/strava/login';
 }
 $('#bStSave').onclick=async()=>{
@@ -1234,20 +1360,142 @@ $('#wGo').onclick=()=>{
   toast(set.erg&&BT.cp?'Entreno en marcha · modo ERG: el rodillo pondrá la potencia.':'Entreno en marcha.');
 };
 
+/* ---------- análisis ---------- */
+const ZN=['Z1 recuperación','Z2 resistencia','Z3 tempo','Z4 umbral','Z5 VO2máx','Z6 anaeróbico','Z7 neuromuscular'],ZC=['#9aa5a0','#3d9be9','#46d98a','#f2d046','#ff9a3a','#ff5a2b','#c21f3a'];
+function analyze(){
+  const r=S.rec,n=r.length;if(n<10)return null;
+  const p=r.map(q=>q.p),h=r.map(q=>q.h).filter(v=>v>0),avg=p.reduce((a,b)=>a+b,0)/n;
+  let np=avg;if(n>=30){let sum=0,acc=0,k=0;for(let i=0;i<n;i++){sum+=p[i];if(i>=30)sum-=p[i-30];if(i>=29){acc+=(sum/30)**4;k++}}np=Math.pow(acc/k,.25)}
+  const IF=np/set.ftp,tss=n*np*IF/(set.ftp*3600)*100;
+  const best=w=>{if(n<w)return null;let s2=0,m=0;for(let i=0;i<n;i++){s2+=p[i];if(i>=w)s2-=p[i-w];if(i>=w-1)m=Math.max(m,s2/w)}return Math.round(m)};
+  const zl=[.55,.75,.9,1.05,1.2,1.5],zt=new Array(7).fill(0);p.forEach(v=>{const f=v/set.ftp;let z=0;while(z<6&&f>zl[z])z++;zt[z]++});
+  let mx=0;p.forEach(v=>{if(v>mx)mx=v});
+  return{n,avg:Math.round(avg),np:Math.round(np),IF,tss:Math.round(tss),max:mx,hAvg:h.length?Math.round(h.reduce((a,b)=>a+b,0)/h.length):0,hMax:h.length?Math.max(...h):0,best:[['5 s',best(5)],['1 min',best(60)],['5 min',best(300)],['20 min',best(1200)]],zt,ftp:set.ftp};
+}
+function anaHTML(a){
+  if(!a)return '';
+  const tot=a.zt.reduce((x,y)=>x+y,0)||1;
+  return `<h3>Análisis</h3><div class="stats"><div><small>Potencia normalizada</small><span class="num">${a.np} W</span></div><div><small>Intensidad (IF)</small><span class="num">${fmt(a.IF,2)}</span></div><div><small>TSS</small><span class="num">${a.tss}</span></div><div><small>Potencia máxima</small><span class="num">${a.max} W</span></div><div><small>Pulso medio / máx.</small><span class="num">${a.hAvg?a.hAvg+' / '+a.hMax:'–'}</span></div><div><small>FTP usado</small><span class="num">${a.ftp} W</span></div></div>
+  <div class="best">${a.best.map(([k,v])=>`<div><small>Mejor ${k}</small><b>${v!=null?v+' W':'–'}</b></div>`).join('')}</div>
+  <canvas id="eChart" aria-label="Gráfica de potencia, pulso y altitud"></canvas>
+  ${a.zt.map((t,i)=>`<div class="zb"><span>Z${i+1}</span><i style="width:${Math.max(.5,t/tot*100)}%;background:${ZC[i]}" title="${ZN[i]}"></i><span>${tfmt(t)}</span></div>`).join('')}`;
+}
+function drawChart(){
+  const c=$('#eChart');if(!c||S.rec.length<2)return;c.width=Math.round(c.clientWidth*2);c.height=Math.round(c.clientHeight*2);
+  const x=c.getContext('2d'),W=c.width,H=c.height,r=S.rec,n=r.length;
+  let e0=1e9,e1=-1e9;r.forEach(q=>{e0=Math.min(e0,q.e);e1=Math.max(e1,q.e)});const eH=e1-e0||1;
+  x.fillStyle='rgba(255,255,255,.12)';x.beginPath();x.moveTo(0,H);r.forEach((q,i)=>x.lineTo(i/(n-1)*W,H-(q.e-e0)/eH*H*.45));x.lineTo(W,H);x.fill();
+  const sm=[];let s2=0;for(let i=0;i<n;i++){s2+=r[i].p;if(i>=10)s2-=r[i-10].p;sm.push(s2/Math.min(i+1,10))}
+  const pm=Math.max(set.ftp*1.6,...sm);
+  x.strokeStyle='rgba(255,255,255,.35)';x.setLineDash([8,8]);x.beginPath();x.moveTo(0,H-set.ftp/pm*H);x.lineTo(W,H-set.ftp/pm*H);x.stroke();x.setLineDash([]);
+  x.strokeStyle='#ff9a3a';x.lineWidth=3;x.beginPath();sm.forEach((v,i)=>{const X=i/(n-1)*W,Y=H-v/pm*H;i?x.lineTo(X,Y):x.moveTo(X,Y)});x.stroke();
+  if(r.some(q=>q.h>0)){x.strokeStyle='#ff5a7a';x.lineWidth=2;x.beginPath();let st=false;r.forEach((q,i)=>{if(!q.h)return;const X=i/(n-1)*W,Y=H-(q.h-50)/160*H;st?x.lineTo(X,Y):x.moveTo(X,Y);st=true});x.stroke()}
+  x.fillStyle='#dfe7e1';x.font='22px Barlow,sans-serif';x.fillText('Potencia (10 s)',12,26);x.fillStyle='rgba(255,255,255,.6)';x.fillText('FTP',W-60,H-set.ftp/pm*H-8);
+}
+
+/* ---------- biblioteca e historial (en este dispositivo) ---------- */
+let dbP=null;
+function idb(){return dbP||(dbP=new Promise((res,rej)=>{if(!window.indexedDB)return rej(new Error('sin IndexedDB'));const q=indexedDB.open('rodillo3d',1);q.onupgradeneeded=()=>{const d=q.result;d.createObjectStore('routes',{keyPath:'key'});d.createObjectStore('rides',{keyPath:'id',autoIncrement:true})};q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)}))}
+async function dbReq(store,mode,fn){const d=await idb();return new Promise((res,rej)=>{const t=d.transaction(store,mode),q=fn(t.objectStore(store));q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}
+const dbPut=(st,v)=>dbReq(st,'readwrite',o=>o.put(v)),dbGet=(st,k)=>dbReq(st,'readonly',o=>o.get(k)),dbAll=st=>dbReq(st,'readonly',o=>o.getAll()),dbDel=(st,k)=>dbReq(st,'readwrite',o=>o.delete(k));
+async function libSave(obj,r){
+  if(obj.demo)return;
+  try{const key=routeKey(),old=await dbGet('routes',key);
+    await dbPut('routes',{key,name:r.name,src:obj.src||(old&&old.src)||'archivo',km:r.total/1000,up:r.up,climbs:r.climbs.length,pts:obj.pts.map(p=>[+p.lat.toFixed(6),+p.lon.toFixed(6),isFinite(p.ele)?Math.round(p.ele*10)/10:null]),added:old?old.added:Date.now(),used:Date.now(),rides:old?old.rides||0:0})}catch(e){console.warn('lib',e)}
+}
+async function saveRide(a,complete){
+  try{const rec={date:Date.now(),route:route.name,rk:routeKey(),km:S.dist/1000,time:S.t,up:S.up,complete,a:a&&{np:a.np,avg:a.avg,tss:a.tss,IF:a.IF,hAvg:a.hAvg,best:a.best},segs:SEG.list.filter(s=>s.done!=null).map(s=>({n:s.c.name,t:s.done,pb:s.isPB})),wk:WK.w?WK.w.name:null};
+    if(S.rideId)rec.id=S.rideId;S.rideId=await dbPut('rides',rec);
+    if(complete){const rt=await dbGet('routes',rec.rk);if(rt){rt.rides=(rt.rides||0)+1;rt.used=Date.now();await dbPut('routes',rt)}}}catch(e){console.warn('ride',e)}
+}
+let libTab='lib';
+async function libRender(){
+  ['tLib','tStr','tHis'].forEach(i=>$('#'+i).classList.toggle('pri',(i==='tLib'&&libTab==='lib')||(i==='tStr'&&libTab==='str')||(i==='tHis'&&libTab==='his')));
+  const B=$('#libBody');B.innerHTML='<p class="note">Cargando…</p>';
+  try{
+    if(libTab==='lib'){
+      const rs=(await dbAll('routes')).sort((a,b)=>b.used-a.used);
+      B.innerHTML=rs.length?rs.map(r=>{const g=lsGet('r3d_ghost_'+r.key);return `<div class="li"><div><b>${esc(r.name)}</b><small>${fmt(r.km,1)} km · ${fmt(r.up)} m+ · ${r.climbs} segmento${r.climbs===1?'':'s'}${r.rides?` · ${r.rides} vez${r.rides===1?'':'es'}`:''}${g?` · mejor ${tfmt(g.t)}`:''}${r.src==='strava'?' · de Strava':''}</small></div><div class="acts"><button class="pri" data-go="${esc(r.key)}">Rodar</button><button data-del="${esc(r.key)}" aria-label="Borrar ruta">Borrar</button></div></div>`}).join(''):'<p class="note">Aún no hay rutas guardadas. Cada ruta que cargues se guarda aquí, en este dispositivo.</p>';
+      B.querySelectorAll('[data-go]').forEach(b=>b.onclick=async()=>{const r=await dbGet('routes',b.dataset.go);if(!r)return;$('#ovLib').classList.add('hide');loadRoute({name:r.name,src:r.src,pts:r.pts.map(q=>({lat:q[0],lon:q[1],ele:q[2]==null?NaN:q[2]}))})});
+      B.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{await dbDel('routes',b.dataset.del);libRender()});
+    }else if(libTab==='his'){
+      const rs=(await dbAll('rides')).sort((a,b)=>b.date-a.date).slice(0,100);
+      B.innerHTML=rs.length?rs.map(r=>`<div class="li"><div><b>${esc(r.route)}</b><small>${new Date(r.date).toLocaleString('es-ES',{dateStyle:'medium',timeStyle:'short'})} · ${fmt(r.km,1)} km · ${tfmt(r.time)} · ${fmt(r.up)} m+${r.a?` · NP ${r.a.np} W · TSS ${r.a.tss}`:''}${r.wk?' · '+esc(r.wk):''}${r.complete?'':' · sin terminar'}</small>${r.segs&&r.segs.length?`<small>${r.segs.map(x=>`${esc(x.n)} ${tfmt(x.t)}${x.pb?' (mejor marca)':''}`).join(' · ')}</small>`:''}</div><div class="acts"><button data-rdel="${r.id}" aria-label="Borrar salida">Borrar</button></div></div>`).join(''):'<p class="note">Todavía no hay salidas. Se guardan aquí al terminar cada una.</p>';
+      B.querySelectorAll('[data-rdel]').forEach(b=>b.onclick=async()=>{await dbDel('rides',+b.dataset.rdel);libRender()});
+    }else{
+      if(!ST.helper){B.innerHTML='<p class="note">Para ver tus rutas de Strava, abre el simulador desde tu dirección de GitHub (en el iPad, con Bluefy) o con Abrir Rodillo3D.command en el Mac.</p>';return}
+      if(!ST.connected){B.innerHTML='<p class="note">Primero conecta Strava con el botón «Strava» de arriba.</p>';return}
+      if(!(ST.scope||'').includes('read_all')){B.innerHTML='<p class="note">Para ver tus rutas (también las privadas), Strava necesita un permiso más. Pulsa el botón y acepta: solo hay que hacerlo una vez.</p><div class="row"><button class="pri" id="reAuth">Volver a autorizar Strava</button></div>';$('#reAuth').onclick=authorize;return}
+      const list=await stRoutes();
+      B.innerHTML=list.length?list.map(r=>`<div class="li"><div><b>${esc(r.name)}</b><small>${fmt(r.distance/1000,1)} km · ${fmt(r.elevation_gain||0)} m+${r.type===2?' · a pie':''}${r.private?' · privada':''}${r.starred?' · favorita':''}</small></div><div class="acts"><button class="pri" data-sid="${esc(r.id_str||String(r.id))}" data-n="${esc(r.name)}">Rodar</button></div></div>`).join(''):'<p class="note">No tienes rutas creadas en Strava. Créalas en strava.com › Mapas › Crear ruta.</p>';
+      B.querySelectorAll('[data-sid]').forEach(b=>b.onclick=async()=>{b.disabled=true;b.textContent='Descargando…';
+        try{const gpx=await stRouteGPX(b.dataset.sid);const o=parseXML(gpx);o.name=b.dataset.n||o.name;o.src='strava';$('#ovLib').classList.add('hide');loadRoute(o)}catch(e){b.disabled=false;b.textContent='Rodar';toast('No se pudo descargar la ruta: '+e.message,6000)}});
+    }
+  }catch(e){B.innerHTML=`<p class="err">${esc(e.message||String(e))}</p>`}
+}
+async function sdGet(path,text){const tok=await sdAccess();const r=await fetch(SA+'/api/v3'+path,{headers:{Authorization:'Bearer '+tok}});if(!r.ok)throw new Error(r.status===401||r.status===403?'Strava no da permiso. Vuelve a autorizar.':'Strava respondió '+r.status);return text?r.text():r.json()}
+async function stRoutes(){
+  if(DIRECT){const c=sd.get();if(!c.aid){const me=await sdGet('/athlete');c.aid=me.id;sd.put(c)}
+    let all=[];for(let pg=1;pg<=5;pg++){const l=await sdGet(`/athletes/${c.aid}/routes?per_page=100&page=${pg}`);all=all.concat(l);if(l.length<100)break}return all}
+  const r=await fetch('/strava/routes',{cache:'no-store'});const j=await r.json();if(!r.ok||j.error)throw new Error(j.error||'Error '+r.status);return j;
+}
+async function stRouteGPX(id){
+  if(!/^\d+$/.test(id))throw new Error('ruta no válida');
+  if(DIRECT)return sdGet(`/routes/${id}/export_gpx`,true);
+  const r=await fetch('/strava/route_gpx?id='+id,{cache:'no-store'});if(!r.ok)throw new Error('Error '+r.status);return r.text();
+}
+$('#bLib').onclick=()=>{libTab='lib';$('#ovLib').classList.remove('hide');libRender()};
+$('#tLib').onclick=()=>{libTab='lib';libRender()};$('#tStr').onclick=()=>{libTab='str';libRender()};$('#tHis').onclick=()=>{libTab='his';libRender()};
+$('#libClose').onclick=()=>$('#ovLib').classList.add('hide');
+
+/* ---------- cambios virtuales ---------- */
+const GEARS=Array.from({length:24},(_,i)=>34/34*Math.pow(50/11/(34/34),i/23));
+const COMBOS=[];[34,50].forEach(c=>[11,12,13,14,15,17,19,21,24,27,30,34].forEach(k=>COMBOS.push([c,k,c/k])));
+function gearLabel(i){const r=GEARS[i];let best=COMBOS[0];for(const c of COMBOS)if(Math.abs(Math.log(c[2]/r))<Math.abs(Math.log(best[2]/r)))best=c;return best[0]+'×'+best[1]}
+function gearOffset(){if(!set.vshift)return 0;return Math.max(-.08,Math.min(.08,.1*Math.log(GEARS[set.gear]/GEARS[11])))}
+function shift(d){if(!set.vshift)return;set.gear=Math.max(0,Math.min(23,set.gear+d));BT.lastSend=0;saveSet()}
+$('#gDn').onclick=()=>shift(-1);$('#gUp').onclick=()=>shift(1);
+
+/* ---------- power-ups ---------- */
+const PUS={pluma:{n:'Pluma',d:'8 kg menos durante 15 s',t:15},aero:{n:'Casco aero',d:'25 % menos de aire durante 20 s',t:20},rebufo:{n:'Rebufo',d:'vas a rueda aunque no haya nadie, 30 s',t:30},tachuelas:{n:'Tachuelas',d:'pincha al ciclista que tengas delante (a menos de 60 m)',t:0}};
+const PU={held:null,active:null,until:0,marks:[]};
+function puReset(){PU.held=null;PU.active=null;PU.until=0;PU.marks=[];if(!route)return;for(let d=3000;d<route.total-200;d+=3000)PU.marks.push(d);route.climbs.forEach(c=>{PU.marks.push(c.d0+3,c.d1)});PU.marks.sort((a,b)=>a-b)}
+function puCheck(d0,d1){
+  if(!set.pups)return;
+  for(const m of PU.marks)if(d0<m&&d1>=m&&!PU.held){const ks=Object.keys(PUS),k=ks[Math.floor(Math.random()*ks.length)];PU.held=k;toast(`Power-up: ${PUS[k].n}. Pulsa «Usar» o la tecla P.`,5000)}
+}
+function puUse(){
+  const k=PU.held;if(!k||!S.run)return;PU.held=null;
+  if(k==='tachuelas'){const t=bots.filter(b=>!b.done&&b.d>S.dist&&b.d-S.dist<60).sort((a,b)=>a.d-b.d)[0];
+    if(!t){toast('No hay nadie a menos de 60 m. Guárdalas para otra ocasión.');PU.held=k;return}
+    t.flat=S.t+20;toast(`¡${t.n} ha pinchado! Pierde unos 20 s.`,5000);return}
+  PU.active=k;PU.until=S.t+PUS[k].t;BT.lastSend=0;toast(`${PUS[k].n} activado: ${PUS[k].d}.`,4000);
+}
+$('#puUse').onclick=puUse;
+function puPanel(){
+  const el=$('#puw'),act=PU.active&&PU.until>S.t;
+  if(!set.pups||(!PU.held&&!act)){el.classList.add('hide');return}
+  el.classList.remove('hide');
+  if(act&&!PU.held){$('#puLbl').textContent='Activo';$('#puName').textContent=PUS[PU.active].n;$('#puDesc').textContent=`quedan ${Math.ceil(PU.until-S.t)} s`;$('#puUse').classList.add('hide')}
+  else{$('#puLbl').textContent='Power-up';$('#puName').textContent=PUS[PU.held].n;$('#puDesc').textContent=PUS[PU.held].d;$('#puUse').classList.remove('hide')}
+}
+
 /* ---------- flujo ---------- */
 function resetRide(){
-  Object.assign(S,{dist:0,v:0,run:false,t:0,up:0,lastE:null,work:0,rec:[],lastRec:0,done:false,draft:false,uploaded:false});
-  S.gs=[];camInit=false;$('#bGo').textContent='Empezar';$('#bUp').disabled=false;$('#eStrava').classList.add('hide');makeBots();segReset();ghostLoad();if(WK.w){WK.t0=0;WK.done=false}
+  Object.assign(S,{rideId:null,dist:0,v:0,run:false,t:0,up:0,lastE:null,work:0,rec:[],lastRec:0,done:false,draft:false,uploaded:false});
+  S.gs=[];camInit=false;$('#bGo').textContent='Empezar';$('#bUp').disabled=false;$('#eStrava').classList.add('hide');makeBots();segReset();ghostLoad();puReset();if(WK.w){WK.t0=0;WK.done=false}
 }
 function loadRoute(obj){
   try{
     const r=buildRoute(obj.pts,obj.name||'Ruta');
-    toast('Generando el mundo 3D…',2000);
-    setTimeout(()=>{
+    toast(MODE2D?'Preparando la ruta…':'Generando el mundo 3D (descargando el relieve real)…',4000);
+    setTimeout(async()=>{
       try{
-        route=r;if(MODE2D)prep2D(r);else buildWorld(r);resetRide();me.g.visible=true;drawBases();drawList();
+        route=r;if(MODE2D)prep2D(r);else await buildWorld(r);resetRide();me.g.visible=true;drawBases();drawList();
+        libSave(obj,r);
         $('#rName').textContent=r.name;$('#rKm').textContent=fmt(r.total/1000,1);$('#rUp').textContent=fmt(r.up);$('#rMax').textContent=fmt(r.gmax*100,1);
         const extra=[];if(r.climbs.length)extra.push(`${r.climbs.length===1?'1 subida cronometrada':r.climbs.length+' subidas cronometradas'} (segmentos)`);if(GH.data)extra.push(`tu mejor tiempo en esta ruta: ${tfmt(GH.data.t)}`);
+        if(!MODE2D)extra.push(r.realTerrain?'relieve real del terreno':'relieve aproximado (no se pudo descargar el real)');
         $('#rNote').textContent=(r.noEle?'Esta ruta no trae altitud, así que será llana. Expórtala con elevación (Strava y Komoot la incluyen).':'Altimetría suavizada para quitar el ruido del GPS.')+(extra.length?' · '+extra.join(' · '):'');
         $('#rInfo').classList.remove('hide');$('#ovStart').classList.remove('hide');loadErr('');
       }catch(e){console.error(e);loadErr('Error al crear el mundo 3D: '+e.message)}
@@ -1270,14 +1518,16 @@ function finish(complete){
   $('#eStats').innerHTML=items.map(([a,b])=>`<div><small>${a}</small><span class="num">${b}</span></div>`).join('');
   let ghostMsg='';
   if(complete){if(!GH.data||S.t<GH.data.t){ghostMsg=GH.data?`¡Nuevo mejor tiempo en esta ruta! Antes: ${tfmt(GH.data.t)}`:'Tiempo guardado: la próxima vez correrás contra tu fantasma.';lsSet(ghostKey(),{t:S.t,d:S.gs,date:Date.now()})}else ghostMsg=`Tu mejor tiempo en esta ruta sigue siendo ${tfmt(GH.data.t)} (+${tfmt(S.t-GH.data.t)}).`}
+  const an=analyze();$('#eAna').innerHTML=anaHTML(an);
   $('#eSeg').innerHTML=segSummaryHTML()+(ghostMsg?`<p class="note">${esc(ghostMsg)}</p>`:'')+(WK.w?`<p class="note">Entreno: ${esc(WK.w.name)}${WK.done?' (completado)':''}</p>`:'');
   if(!S.uploaded)$('#eStrava').classList.add('hide');
   $('#bUp').disabled=S.uploaded;
-  $('#ovEnd').classList.remove('hide');
+  $('#ovEnd').classList.remove('hide');drawChart();
+  if(S.t>=60)saveRide(an,complete);
   if(complete&&set.autoUp&&ST.connected)uploadStrava();
 }
 $('#file').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(f)readFile(f);e.target.value=''});
-$('#bDemo').onclick=()=>{loadErr('');loadRoute(demoGPX())};
+$('#bDemo').onclick=()=>{loadErr('');const d=demoGPX();d.demo=1;loadRoute(d)};
 $('#bRoute').onclick=()=>{S.run=false;$('#bGo').textContent=route?'Seguir':'Empezar';$('#ovEnd').classList.add('hide');$('#ovStart').classList.remove('hide')};
 $('#bStart').onclick=start;
 $('#bGo').onclick=()=>{if(!S.run&&S.t===0)start();else togglePause()};
@@ -1296,12 +1546,14 @@ const drop=$('#drop');
 ['dragleave','drop'].forEach(t=>addEventListener(t,e=>{e.preventDefault();drop.classList.remove('on')}));
 addEventListener('drop',e=>{const f=e.dataTransfer&&e.dataTransfer.files[0];if(f)readFile(f)});
 $('#bSet').onclick=()=>{
-  $('#sRider').value=set.rider;$('#sBike').value=set.bike;$('#sDiff').value=set.diff;$('#sDiffV').textContent=set.diff+' %';$('#sLane').value=String(set.lane);
+  $('#sRider').value=set.rider;$('#sBikeT').value=set.bikeT;$('#sWheelT').value=set.wheelT;$('#sVshift').checked=set.vshift;$('#sPace').value=set.pace;$('#sPups').checked=set.pups;garNote();$('#sDiff').value=set.diff;$('#sDiffV').textContent=set.diff+' %';$('#sLane').value=String(set.lane);
   $('#sQual').value=String(set.quality);$('#sView').value=set.view;$('#gpuInfo').textContent=`Gráfica: ${GPU||'sin 3D'}${SOFT?' (sin tarjeta gráfica)':''} · vista ${MODE2D?'ligera':'3D'} · ${Math.round(fpsNow)} fps · calidad ${QN[Q.lv]}`;$('#sFixed').value=set.fixed;$('#sOthers').value=set.others;$('#sAuto').checked=set.autoUp;$('#sGhost').checked=set.ghost;$('#sName').value=set.actName;$('#ovSet').classList.remove('hide');
 };
 $('#sDiff').oninput=e=>$('#sDiffV').textContent=e.target.value+' %';
+function garNote(){const b=BIKES[$('#sBikeT').value],w=WHEELS[$('#sWheelT').value];$('#garNote').textContent=`Bici completa: ${fmt(b.kg+w.kg,1)} kg · resistencia aerodinámica (CdA) ${fmt(.32+b.cda+w.cda,3)} m² · rodadura ${fmt(b.crr,4)}`}
+$('#sBikeT').onchange=$('#sWheelT').onchange=garNote;
 $('#bSetOk').onclick=()=>{
-  const rv=+$('#sRider').value,bv=+$('#sBike').value;if(rv>=30&&rv<=150)set.rider=rv;if(bv>=5&&bv<=25)set.bike=bv;
+  const rv=+$('#sRider').value;if(rv>=30&&rv<=150)set.rider=rv;const gb=set.bikeT+set.wheelT;set.bikeT=$('#sBikeT').value;set.wheelT=$('#sWheelT').value;if(gb!==set.bikeT+set.wheelT)rebuildMe();set.vshift=$('#sVshift').checked;set.pace=$('#sPace').value;set.pups=$('#sPups').checked;
   set.diff=+$('#sDiff').value;set.lane=+$('#sLane').value;
   const ws=parseWatts($('#sFixed').value);set.fixed=ws.join(', ');set.others=Math.max(0,Math.min(10,Math.round(+$('#sOthers').value||0)));
   const nv=$('#sView').value;if(nv!==set.view){set.view=nv;toast('El cambio de vista se aplica al recargar la página (Cmd+R).',6000)}set.autoUp=$('#sAuto').checked;const ng=$('#sGhost').checked;if(ng!==set.ghost){set.ghost=ng;if(S.t===0)ghostLoad()}set.quality=$('#sQual').value;if(set.quality!=='auto')setQuality(+set.quality);set.actName=$('#sName').value.trim().slice(0,120);
@@ -1313,6 +1565,8 @@ addEventListener('keydown',e=>{
   if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();if(S.src!=='teclado'){toast('Con el rodillo conectado, la potencia la pones tú pedaleando.');return}S.sim=Math.max(0,Math.min(1500,S.sim+(e.key==='ArrowUp'?1:-1)*(e.shiftKey?50:10)))}
   else if(e.key===' '){e.preventDefault();if(route&&S.t===0&&!S.run)start();else togglePause()}
   else if(e.key==='c'||e.key==='C')$('#bCam').click();
+  else if(e.key==='z'||e.key==='Z')shift(-1);else if(e.key==='x'||e.key==='X')shift(1);
+  else if(e.key==='p'||e.key==='P')puUse();
 });
 if(!navigator.bluetooth){const b=$('#bt');b.textContent='Este navegador no tiene Bluetooth web: puedes rodar con el teclado (↑ ↓). Para el rodillo, abre el simulador en Google Chrome o Edge.';b.classList.remove('hide')}
 addEventListener('resize',()=>{if(renderer){renderer.setPixelRatio(Q.pr);renderer.setSize(innerWidth,innerHeight)}else size2D();cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();drawBases()});
@@ -1413,7 +1667,7 @@ function draw2D(dt){
   for(const p of proj2){const t=trees2[p.i];if(t&&p.fw>3&&p.fw<Q.far*.35&&p.sy<=p.clip+2)spr.push({fw:p.fw,k:0,x:p.sx+t.side*t.off*p.s,y:p.sy,s:p.s,t})}
   const pr=(d,lane)=>{const fi=d/st,i=Math.floor(fi),a=map2[i-i0],b=map2[i+1-i0];if(!a||!b)return null;const t=fi-i,s=a.s+(b.s-a.s)*t;return{x:a.sx+(b.sx-a.sx)*t+lane*s,y:a.sy+(b.sy-a.sy)*t,s,fw:a.fw+(b.fw-a.fw)*t,clip:a.clip}};
   const labOK=new Set(bots.filter(b=>!b.done&&b.d>S.dist-2).sort((a,b)=>a.d-b.d).slice(0,4));
-  for(const b of bots){if(b.done||Math.abs(b.d-S.dist)>Q.bots)continue;const q=pr(b.d,b.lane);if(q&&q.fw>1&&q.y<=q.clip+2)spr.push({fw:q.fw,k:1,x:q.x,y:q.y,s:q.s,col:hex(b.col),cr:b.crank,sk:b.m.skin2,hm:b.m.helm2,lab:Q.labels&&labOK.has(b)&&q.fw<70?`${b.n} · ${Math.round(b.P)} W`:''})}
+  for(const b of bots){if(b.done||Math.abs(b.d-S.dist)>Q.bots)continue;const q=pr(b.d,b.lane);if(q&&q.fw>1&&q.y<=q.clip+2)spr.push({fw:q.fw,k:1,x:q.x,y:q.y,s:q.s,col:hex(b.col),cr:b.crank,sk:b.m.skin2,hm:b.m.helm2,lab:Q.labels&&labOK.has(b)&&q.fw<70?(b.flat>S.t?`${b.n} · ¡pinchazo!`:`${b.n} · ${Math.round(b.P)} W`):''})}
   const pmax=S.dist+Math.min(Q.far*.35,700);
   for(const o of props2){if(o.d<S.dist-12)continue;if(o.d>pmax)break;if(o.k==='rock')continue;const q=pr(o.d,o.lat||0);if(!q||q.fw<1.5||q.y>q.clip+2)continue;spr.push({fw:q.fw,k:o.k==='house'?2:o.k==='km'?3:4,x:q.x,y:q.y,s:q.s,o})}
   if(GH.data){const gd=ghostD();if(Math.abs(gd-S.dist)<Q.bots){const q=pr(gd,set.lane-1.1);if(q&&q.fw>1&&q.y<=q.clip+2)spr.push({fw:q.fw,k:1,x:q.x,y:q.y,s:q.s,col:'#ffffff',cr:S.crank+1,lab:q.fw<70?'Tu mejor tiempo':'',ghost:1})}}
@@ -1461,7 +1715,7 @@ function frame(now){
   if(now-labT>1000){labT=now;bots.forEach(b=>{if(b.m.g.visible&&b.lab.visible)drawLabel(b)})}
   if(renderer)renderer.render(scene,cam);
 }
-window.__rodillo={props:()=>props2,S,set,ST,get route(){return route},get bots(){return bots},loadRoute,demoGPX,start,physics,updateScene,tcx,at,finish,uploadStrava,stravaStatus};
+window.__rodillo={props:()=>props2,clickMsg,S,set,ST,get route(){return route},get bots(){return bots},loadRoute,demoGPX,start,physics,updateScene,tcx,at,finish,uploadStrava,stravaStatus};
 requestAnimationFrame(frame);
 }
 </script>
