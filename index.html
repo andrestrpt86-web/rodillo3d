@@ -13,6 +13,7 @@
 html,body{margin:0;height:100%;overflow:hidden;background:#a9cfe9;color:var(--ink);font:15px/1.45 Barlow,system-ui,sans-serif}
 button,select,input{font:inherit;color:inherit}
 button{cursor:pointer;border:1px solid var(--line);background:rgba(255,255,255,.08);border-radius:10px;padding:9px 14px;min-height:40px}
+a.btn{display:inline-flex;align-items:center;border:1px solid var(--line);background:rgba(255,255,255,.08);border-radius:10px;padding:9px 14px;min-height:40px;color:inherit;text-decoration:none}
 button:hover{background:rgba(255,255,255,.16)}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 button:disabled{opacity:.45;cursor:default}
 button.pri{background:var(--acc);border-color:var(--acc);font-weight:600;color:#fff}
@@ -155,6 +156,7 @@ code{background:#0b1410;padding:1px 5px;border-radius:5px}
     <p>Carga una ruta (GPX, TCX o FIT de Strava, Komoot, Wikiloc o tu Garmin) y se convierte en una carretera con su altimetría real. La resistencia del rodillo sube y baja con la pendiente.</p>
     <div id="drop">Suelta aquí tu archivo de ruta<br>o
       <div class="row" style="justify-content:center"><label class="pri btnl" for="file">Elegir archivo</label><button id="bLib">Mis rutas y Strava</button><button id="bDemo">Probar con ruta de ejemplo</button></div>
+      <div id="recov" class="stv hide" style="margin-top:12px"></div>
     </div>
     <input type="file" id="file" class="vh">
     <div id="lErr" class="err hide"></div>
@@ -176,6 +178,8 @@ code{background:#0b1410;padding:1px 5px;border-radius:5px}
   <div class="card">
     <h2>Ajustes</h2>
     <label class="f">Tu peso (kg)<input type="number" id="sRider" min="30" max="150" step="0.5"></label>
+    <label class="f">Tu FTP (W)<input type="number" id="sFtp" min="80" max="500" step="1"></label>
+    <p class="note">Pon tu peso real del día y tu FTP real: de ellos salen la velocidad, las zonas, el TSS y los entrenos. Si no sabes tu FTP, haz «Test de FTP en rampa» en Entreno.</p>
     <h3>Garaje</h3>
     <label class="f">Bici<select id="sBikeT"><option value="allround">Carretera polivalente · 7,8 kg</option><option value="escaladora">Escaladora ligera · 6,9 kg (peor en llano)</option><option value="aero">Aero · 8,1 kg (mejor en llano)</option><option value="crono">Contrarreloj · 8,9 kg (la más rápida en llano)</option><option value="gravel">Gravel · 9,4 kg (más rozamiento)</option></select></label>
     <label class="f">Ruedas<select id="sWheelT"><option value="bajo">Perfil bajo (las más ligeras)</option><option value="medio">Perfil medio 45 mm</option><option value="alto">Perfil alto 65 mm (más aero, +0,3 kg)</option></select></label>
@@ -184,7 +188,7 @@ code{background:#0b1410;padding:1px 5px;border-radius:5px}
     <label class="f">Rodillo para los cambios virtuales
       <select id="sShiftM"><option value="cog">Con Zwift Cog (un solo piñón): el simulador fija los vatios según marcha y cadencia</option><option value="pend">Con cassette normal: solo cambia la pendiente</option></select></label>
     <label class="f">Dureza del rodillo: <span id="sDiffV"></span><input type="range" id="sDiff" min="0" max="100" step="5"></label>
-    <p class="note">Como en Zwift: al 50 % notas la mitad de la pendiente en las piernas. La velocidad en pantalla siempre usa la pendiente real.</p>
+    <p class="note">Al 100 % las cuestas cuestan lo mismo que en la calle (lo más real). Al 50 %, como el ajuste por defecto de Zwift, notas la mitad. La velocidad en pantalla siempre usa la pendiente real.</p>
     <label class="f">Vista<select id="sView"><option value="auto">Automática</option><option value="3d">3D</option><option value="2d">Ligera</option></select></label>
     <label class="f">Calidad gráfica<select id="sQual"><option value="auto">Automática</option><option value="3">Alta</option><option value="2">Media</option><option value="1">Baja</option><option value="0">Mínima</option></select></label>
     <p class="note" id="gpuInfo"></p>
@@ -248,6 +252,7 @@ code{background:#0b1410;padding:1px 5px;border-radius:5px}
     <label class="f">Plantilla<select id="wPre"></select></label>
     <label for="wTxt" style="display:block;margin-top:10px">Bloques (puedes cambiarlos)</label>
     <textarea id="wTxt" rows="6" spellcheck="false"></textarea>
+    <div class="row"><label class="btnl" for="wZwo">Importar entreno de Zwift (.zwo)</label><input type="file" id="wZwo" class="vh" accept=".zwo,.xml"></div>
     <p class="note">Una línea por bloque: duración y % de tu FTP o vatios. Ejemplos: <code>10min 50-75%</code> (calentamiento en rampa), <code>3x 10min 90% / 5min 55%</code> (series), <code>30s 300W</code>.</p>
     <div id="wSum" class="stv ok"></div><div id="wErr" class="err hide"></div>
     <label class="c"><input type="checkbox" id="wErg"> Modo ERG: el rodillo fija la potencia de cada bloque (no notarás las cuestas)</label>
@@ -1000,33 +1005,48 @@ function onPow(dv){
   }
 }
 function onHR(dv){const f=dv.getUint8(0);S.hIn=(f&1)?dv.getUint16(1,true):dv.getUint8(1);S.tH=performance.now()}
+async function trainerSetup(dev){
+  const srv=await gattConnect(dev);
+  let ftms=null;try{ftms=await st('servicio FTMS',srv.getPrimaryService(U16(0x1826)))}catch(e){}
+  if(ftms){
+    const d=await st('datos del rodillo',ftms.getCharacteristic(U16(0x2AD2)));d.addEventListener('characteristicvaluechanged',e=>onBike(e.target.value));await st('avisos del rodillo',d.startNotifications());
+    try{const cp=await ftms.getCharacteristic(U16(0x2AD9));cp.addEventListener('characteristicvaluechanged',()=>{});await cp.startNotifications();
+      await write(cp,new Uint8Array([0x00]));await write(cp,new Uint8Array([0x07]));BT.cp=cp;BT.lastG=null}
+    catch(e){BT.cp=null;toast('El rodillo envía datos, pero no deja controlar la resistencia.',6000)}
+  }else{
+    const s=await st('servicio de potencia',srv.getPrimaryService(U16(0x1818))),c=await st('potencia',s.getCharacteristic(U16(0x2A63)));c.addEventListener('characteristicvaluechanged',e=>onPow(e.target.value));await c.startNotifications();
+  }
+  try{const h=await srv.getPrimaryService(U16(0x180d)),c=await h.getCharacteristic(U16(0x2A37));c.addEventListener('characteristicvaluechanged',e=>onHR(e.target.value));await c.startNotifications()}catch(e){}
+  S.src='rodillo';$('#bTrainer').textContent='✓ '+(dev.name||'Rodillo');$('#bTrainer2').textContent='✓ '+(dev.name||'Rodillo');
+}
 async function connectTrainer(){
   if(noBT())return;
   try{
     const dev=await st('elegir',navigator.bluetooth.requestDevice({filters:[{services:[U16(0x1826)]},{services:[U16(0x1818)]}],optionalServices:[U16(0x1826),U16(0x1818),U16(0x180d)]}));
+    if(BT.dev===dev&&dev.gatt.connected){toast('El rodillo ya está conectado.');return}
     toast('Conectando con '+(dev.name||'el rodillo')+'…');
-    const srv=await gattConnect(dev);
-    let ftms=null;try{ftms=await st('servicio FTMS',srv.getPrimaryService(U16(0x1826)))}catch(e){}
-    if(ftms){
-      const d=await st('datos del rodillo',ftms.getCharacteristic(U16(0x2AD2)));d.addEventListener('characteristicvaluechanged',e=>onBike(e.target.value));await st('avisos del rodillo',d.startNotifications());
-      try{const cp=await ftms.getCharacteristic(U16(0x2AD9));cp.addEventListener('characteristicvaluechanged',()=>{});await cp.startNotifications();
-        await write(cp,new Uint8Array([0x00]));await write(cp,new Uint8Array([0x07]));BT.cp=cp;BT.lastG=null}
-      catch(e){BT.cp=null;toast('El rodillo envía datos, pero no deja controlar la resistencia.',6000)}
-    }else{
-      const s=await st('servicio de potencia',srv.getPrimaryService(U16(0x1818))),c=await st('potencia',s.getCharacteristic(U16(0x2A63)));c.addEventListener('characteristicvaluechanged',e=>onPow(e.target.value));await c.startNotifications();
-    }
-    try{const h=await srv.getPrimaryService(U16(0x180d)),c=await h.getCharacteristic(U16(0x2A37));c.addEventListener('characteristicvaluechanged',e=>onHR(e.target.value));await c.startNotifications()}catch(e){}
-    dev.addEventListener('gattserverdisconnected',()=>{BT.cp=null;S.src='teclado';S.sim=0;$('#bTrainer').textContent='Conectar rodillo';$('#bTrainer2').textContent='Conectar rodillo';toast('Rodillo desconectado. Paso a potencia de teclado (↑ para subir).',7000)});
-    S.src='rodillo';$('#bTrainer').textContent='✓ '+(dev.name||'Rodillo');$('#bTrainer2').textContent='✓ '+(dev.name||'Rodillo');
-    toast(BT.cp?'Rodillo conectado: la resistencia seguirá la pendiente.':'Medidor de potencia conectado.');
+    await trainerSetup(dev);
+    if(BT.dev!==dev){BT.dev=dev;dev.addEventListener('gattserverdisconnected',()=>trainerLost(dev))}
+    toast(BT.cp?'Rodillo conectado: la resistencia seguirá la ruta.':'Medidor de potencia conectado.');
   }catch(e){btError(e)}
+}
+function trainerLost(dev){
+  BT.cp=null;const wasRun=S.run;if(S.run)togglePause();
+  $('#bTrainer').textContent='Reconectando…';$('#bTrainer2').textContent='Reconectando…';
+  toast(wasRun?'Se ha perdido el rodillo: salida en pausa. Intento reconectar…':'Se ha perdido el rodillo. Intento reconectar…',8000);
+  const retry=async k=>{
+    if(BT.dev!==dev)return;
+    try{await trainerSetup(dev);toast('Rodillo reconectado.'+(wasRun?' Pulsa «Seguir» (o Espacio) para continuar.':''),8000)}
+    catch(e){if(k<30)setTimeout(()=>retry(k+1),3000);else{S.src='teclado';S.sim=0;$('#bTrainer').textContent='Conectar rodillo';$('#bTrainer2').textContent='Conectar rodillo';toast('No he podido reconectar el rodillo. Pedalea para despertarlo y pulsa «Conectar rodillo».',10000)}}
+  };setTimeout(()=>retry(0),1500);
 }
 async function connectHR(){
   if(noBT())return;
   try{
     const dev=await st('elegir',navigator.bluetooth.requestDevice({filters:[{services:[U16(0x180d)]}]}));
-    const srv=await gattConnect(dev),s=await st('servicio de pulso',srv.getPrimaryService(U16(0x180d))),c=await st('pulso',s.getCharacteristic(U16(0x2A37)));
-    c.addEventListener('characteristicvaluechanged',e=>onHR(e.target.value));await c.startNotifications();
+    const link=async()=>{const srv=await gattConnect(dev),s=await st('servicio de pulso',srv.getPrimaryService(U16(0x180d))),c=await st('pulso',s.getCharacteristic(U16(0x2A37)));
+    c.addEventListener('characteristicvaluechanged',e=>onHR(e.target.value));await c.startNotifications()};await link();
+    if(!dev.__r3d){dev.__r3d=1;dev.addEventListener('gattserverdisconnected',()=>{toast('Pulsómetro desconectado. Intento reconectar…',5000);const re=async k=>{try{await link();toast('Pulsómetro reconectado.')}catch(e){if(k<30)setTimeout(()=>re(k+1),3000)}};setTimeout(()=>re(0),1500)})}
     $('#bHr').textContent='✓ '+(dev.name||'Pulsómetro');$('#bHr2').textContent='✓ '+(dev.name||'Pulsómetro');toast('Pulsómetro conectado.');
   }catch(e){btError(e)}
 }
@@ -1080,9 +1100,11 @@ function sendGrade(now){
   }
   if(set.vshift&&set.shiftMode!=='pend'&&S.run){
     // Zwift Cog: un solo piñón, así que el simulador calcula los vatios de la marcha virtual y los pide en modo ERG
-    const c=cadence(now),pu=PU.active&&PU.until>S.t?PU.active:null,v=c/60*GEARS[set.gear]*2.1,gr=at(route,S.dist).g*set.diff/100;
+    const c=cadence(now),pu=PU.active&&PU.until>S.t?PU.active:null,v=c<25?0:c/60*GEARS[set.gear]*2.1,th=Math.atan(at(route,S.dist).g*set.diff/100);
     const m=set.rider+bikeKg()-(pu==='pluma'?8:0),cda=myCdA()*(S.draft?.7:1)*(pu==='aero'?.75:1);
-    let P=(m*9.81*(gear().b.crr+gr)+.5*1.225*cda*v*v)*v;P=Math.round(Math.max(20,Math.min(1200,P)));BT.vsP=P;
+    // fuerza para mantener esa velocidad + la que hace falta para llegar a ella (inercia), como en una bici real
+    const Fres=m*9.81*(gear().b.crr*Math.cos(th)+Math.sin(th))+.5*1.225*cda*v*v,Facc=Math.max(-Fres,Math.min(250/Math.max(v,1),(m+1.2)*(v-S.v)/4));
+    let P=(Fres+Facc)*v;P=Math.round(Math.max(20,Math.min(1500,P)));BT.vsP=P;
     if(now-BT.lastSend<700)return;
     if(typeof BT.lastG==='string'&&BT.lastG.startsWith('vs')&&Math.abs(+BT.lastG.slice(2)-P)<4&&now-BT.lastSend<5000)return;
     BT.lastG='vs'+P;BT.lastSend=now;const b=new DataView(new ArrayBuffer(3));b.setUint8(0,0x05);b.setInt16(1,P,true);const cp=BT.cp;btq(()=>write(cp,b.buffer));return;
@@ -1135,8 +1157,8 @@ async function sdAccess(){
   const j=await sdToken({client_id:c.id,client_secret:c.sec,grant_type:'refresh_token',refresh_token:c.refresh});
   Object.assign(c,{access:j.access_token,refresh:j.refresh_token,exp:j.expires_at});sd.put(c);return c.access;
 }
-async function sdUpload(tcxText,name,desc){
-  const tok=await sdAccess(),ext='rodillo3d-'+Math.random().toString(36).slice(2,12),fd=new FormData();
+async function sdUpload(tcxText,name,desc,ext){
+  const tok=await sdAccess(),fd=new FormData();ext=ext||'rodillo3d-'+Math.random().toString(36).slice(2,12);
   fd.append('data_type','tcx');fd.append('sport_type','VirtualRide');fd.append('name',name);fd.append('description',desc);fd.append('external_id',ext);
   fd.append('file',new Blob([tcxText],{type:'application/xml'}),ext+'.tcx');
   let r=await fetch(SA+'/api/v3/uploads',{method:'POST',headers:{Authorization:'Bearer '+tok},body:fd});
@@ -1210,6 +1232,13 @@ function actDesc(){
   const sg=SEG.list.filter(x=>x.done!=null).map(x=>`${x.c.name}: ${tfmt(x.done)}${x.isPB?' (mejor marca)':''}${x.rank===1?' · KOM':''}`);
   return `Ruta: ${route.name}\n${fmt(S.dist/1000,1)} km · ${fmt(S.up)} m de desnivel · ${ap} W de media${WK.w?'\nEntreno: '+WK.w.name:''}${sg.length?'\n'+sg.join('\n'):''}\nRodada en Rodillo 3D${bots.length?` con ${bots.length} ciclistas virtuales`:''}.`;
 }
+const extId=t=>'rodillo3d-'+Math.round(t/1000);
+async function stUploadAny(text,name,desc,ext){
+  const j=DIRECT?await sdUpload(text,name,desc,ext).catch(e=>({ok:false,error:e.message})):await stPost('/strava/upload',{tcx:text,name,description:desc,external_id:ext});
+  if(!j.ok&&/duplicate/i.test(j.error||'')){const m=String(j.error).match(/activities\/(\d+)|activity (\d+)/i);return{ok:true,dup:true,url:m?`https://www.strava.com/activities/${m[1]||m[2]}`:null}}
+  return j;
+}
+async function rideMark(id,url){if(!id)return;try{const r=await dbGet('rides',id);if(r){r.strava=url;await dbPut('rides',r)}}catch(e){}}
 async function uploadStrava(){
   if(S.uploaded){return}
   if(!ST.helper){stMsg('Para subirla sola a Strava, abre el simulador con <b>rodillo3d.py</b> (botón Strava para ver cómo). Desde aquí puedes descargar el TCX y subirlo a mano.');return}
@@ -1217,9 +1246,9 @@ async function uploadStrava(){
   if(S.rec.length<30){stMsg('La salida dura menos de 30 segundos: Strava no la aceptaría.');return}
   $('#bUp').disabled=true;stMsg('Subiendo a Strava…');
   try{
-    const j=DIRECT?await sdUpload(tcx(),actName(),actDesc()).catch(e=>({ok:false,error:e.message})):await stPost('/strava/upload',{tcx:tcx(),name:actName(),description:actDesc()});
+    const j=await stUploadAny(tcx(),actName(),actDesc(),extId(S.rec[0].t));
     if(j.ok){
-      S.uploaded=true;
+      S.uploaded=true;S.uploadedUrl=j.url||'enviada';rideMark(S.rideId,S.uploadedUrl);
       const e=$('#eStrava');e.textContent='';e.classList.add('ok');e.classList.remove('hide');
       if(j.url&&/^https:\/\/www\.strava\.com\//.test(j.url)){e.append('¡Subida a Strava! ');const a=document.createElement('a');a.href=j.url;a.target='_blank';a.rel='noopener';a.textContent='Ver la actividad';e.append(a)}
       else e.textContent='Subida enviada. Strava la está procesando y aparecerá en tu perfil en unos minutos.';
@@ -1308,6 +1337,7 @@ const PRESETS=[
   ['Sweet spot 3×10 · 60 min','10min 50-75%\n3x 10min 90% / 5min 55%\n5min 50%'],
   ['Umbral 2×20 · 70 min','10min 50-75%\n2x 20min 97% / 5min 55%\n10min 50%'],
   ['VO2máx 5×3 · 50 min','12min 50-75%\n5x 3min 115% / 3min 50%\n8min 50%'],
+  ['Test de FTP en rampa · hasta agotarte',['5min 45%','3min 55%','2min 45%'].concat(Array.from({length:21},(_,k)=>`1min ${50+6*k}%`)).join('\n')],
   ['Personalizado','10min 55%\n']
 ];
 function parseSeg(t){
@@ -1370,7 +1400,7 @@ $('#wGo').onclick=()=>{
   const bl=wkSummary();if(!bl)return;
   if(!route){toast('Primero carga una ruta (o la de ejemplo) para rodar el entreno.',6000);return}
   set.erg=$('#wErg').checked;saveSet();
-  const i=+$('#wPre').value,name=PRESETS[i][1]===$('#wTxt').value?PRESETS[i][0]:'Entreno personalizado';
+  const i=+$('#wPre').value,name=PRESETS[i][1]===$('#wTxt').value?PRESETS[i][0]:(WK.zwoName&&WK.zwoTxt===$('#wTxt').value?WK.zwoName:'Entreno personalizado');
   WK.w={name,blocks:bl};WK.t0=S.t;WK.done=false;BT.lastG=null;
   $('#ovWk').classList.add('hide');$('#ovEnd').classList.add('hide');
   if(!S.run)start();
@@ -1392,7 +1422,8 @@ function analyze(){
 function anaHTML(a){
   if(!a)return '';
   const tot=a.zt.reduce((x,y)=>x+y,0)||1;
-  return `<h3>Análisis</h3><div class="stats"><div><small>Potencia normalizada</small><span class="num">${a.np} W</span></div><div><small>Intensidad (IF)</small><span class="num">${fmt(a.IF,2)}</span></div><div><small>TSS</small><span class="num">${a.tss}</span></div><div><small>Potencia máxima</small><span class="num">${a.max} W</span></div><div><small>Pulso medio / máx.</small><span class="num">${a.hAvg?a.hAvg+' / '+a.hMax:'–'}</span></div><div><small>FTP usado</small><span class="num">${a.ftp} W</span></div></div>
+  const ramp=WK.w&&/Test de FTP/.test(WK.w.name)&&a.best[1][1]?Math.round(a.best[1][1]*.75):0;
+  return (ramp?`<div class="stv ok" style="margin:8px 0"><b>Test de FTP: ${ramp} W</b> (75 % de tu mejor minuto, ${a.best[1][1]} W). Tu FTP actual es ${set.ftp} W. <button class="pri" id="bFtpSet" data-ftp="${ramp}">Usar ${ramp} W como FTP</button></div>`:'')+`<h3>Análisis</h3><div class="stats"><div><small>Potencia normalizada</small><span class="num">${a.np} W</span></div><div><small>Intensidad (IF)</small><span class="num">${fmt(a.IF,2)}</span></div><div><small>TSS</small><span class="num">${a.tss}</span></div><div><small>Potencia máxima</small><span class="num">${a.max} W</span></div><div><small>Pulso medio / máx.</small><span class="num">${a.hAvg?a.hAvg+' / '+a.hMax:'–'}</span></div><div><small>FTP usado</small><span class="num">${a.ftp} W</span></div></div>
   <div class="best">${a.best.map(([k,v])=>`<div><small>Mejor ${k}</small><b>${v!=null?v+' W':'–'}</b></div>`).join('')}</div>
   <canvas id="eChart" aria-label="Gráfica de potencia, pulso y altitud"></canvas>
   ${a.zt.map((t,i)=>`<div class="zb"><span>Z${i+1}</span><i style="width:${Math.max(.5,t/tot*100)}%;background:${ZC[i]}" title="${ZN[i]}"></i><span>${tfmt(t)}</span></div>`).join('')}`;
@@ -1410,9 +1441,66 @@ function drawChart(){
   x.fillStyle='#dfe7e1';x.font='22px Barlow,sans-serif';x.fillText('Potencia (10 s)',12,26);x.fillStyle='rgba(255,255,255,.6)';x.fillText('FTP',W-60,H-set.ftp/pm*H-8);
 }
 
+/* ---------- salida en curso: guardado automático y recuperación ---------- */
+let liveT=0;
+function confirmDel(b){if(b.dataset.sure)return true;b.dataset.sure=1;b.textContent='¿Seguro?';setTimeout(()=>{delete b.dataset.sure;b.textContent='Borrar'},3000);return false}
+async function liveSave(){
+  if(!route||route.demo||S.rec.length<20)return;
+  try{await dbPut('live',{k:'cur',saved:Date.now(),rk:routeKey(),name:route.name,st:{dist:S.dist,t:S.t,up:S.up,work:S.work,rec:S.rec,gs:S.gs,lastE:S.lastE},wk:WK.w?{w:WK.w,t0:WK.t0,done:WK.done}:null})}catch(e){console.warn('live',e)}
+}
+async function liveClear(){try{await dbDel('live','cur')}catch(e){}}
+async function liveOffer(){
+  let L;try{L=await dbGet('live','cur')}catch(e){return}
+  if(!L||Date.now()-L.saved>3*864e5||!L.st||!L.st.rec||L.st.rec.length<20){if(L)liveClear();return}
+  const rt=await dbGet('routes',L.rk).catch(()=>null);if(!rt){liveClear();return}
+  const el=$('#recov');el.classList.remove('hide');
+  el.innerHTML=`<b>Tienes una salida sin terminar</b><br>${esc(L.name)} · ${fmt(L.st.dist/1000,1)} km · ${tfmt(L.st.t)} · guardada ${new Date(L.saved).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short'})}<div class="row"><button class="pri" id="recGo">Recuperarla y seguir</button><button id="recSave">Guardarla como terminada</button><button id="recNo">Descartar</button></div>`;
+  const restore=after=>loadRoute({name:rt.name,src:rt.src,pts:rt.pts.map(q=>({lat:q[0],lon:q[1],ele:q[2]==null?NaN:q[2]})),after:()=>{
+    Object.assign(S,L.st,{run:false,lastRec:0,rideId:null});if(L.wk){WK.w=L.wk.w;WK.t0=L.wk.t0;WK.done=L.wk.done}
+    $('#bGo').textContent='Seguir';el.classList.add('hide');after()}});
+  $('#recGo').onclick=()=>restore(()=>toast('Salida recuperada. Pulsa «Empezar a rodar» o Espacio para seguir.',7000));
+  $('#recSave').onclick=()=>restore(()=>{$('#ovStart').classList.add('hide');finish(false)});
+  $('#recNo').onclick=()=>{if(!confirmDel($('#recNo')))return;liveClear();el.classList.add('hide')};
+}
+
+/* ---------- carga de entrenamiento (forma, fatiga, frescura) ---------- */
+function loadHTML(rides){
+  const day=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()},tssBy=new Map();
+  rides.forEach(r=>{if(r.a&&r.a.tss>0){const k=day(r.date);tssBy.set(k,(tssBy.get(k)||0)+r.a.tss)}});
+  const today=day(Date.now());let ctl=0,atl=0;
+  if(tssBy.size){let d=Math.min(...tssBy.keys());while(d<=today){const t=tssBy.get(d)||0;ctl+=(t-ctl)/42;atl+=(t-atl)/7;const x=new Date(d);x.setDate(x.getDate()+1);d=x.getTime()}}
+  ctl=Math.round(ctl);atl=Math.round(atl);const tsb=ctl-atl,wk=rides.filter(r=>r.date>=today-6*864e5),m4=rides.filter(r=>r.date>=today-27*864e5);
+  const sum=(a,f)=>a.reduce((s,r)=>s+(f(r)||0),0);
+  const state=!tssBy.size?'':tsb>5?'fresco: buen momento para un test o una salida dura':tsb>=-10?'equilibrado':tsb>=-30?'carga productiva: estás asimilando entreno':'mucha fatiga acumulada: conviene descansar o rodar suave';
+  return `<div class="stats" style="margin-bottom:6px"><div><small>Forma física (CTL)</small><span class="num">${fmt(ctl)}</span></div><div><small>Fatiga (ATL)</small><span class="num">${fmt(atl)}</span></div><div><small>Frescura (TSB)</small><span class="num">${tsb>0?'+':''}${fmt(tsb)}</span></div>
+  <div><small>Últimos 7 días</small><span class="num">${wk.length} · ${tfmt(sum(wk,r=>r.time))}</span></div><div><small>TSS 7 días</small><span class="num">${fmt(sum(wk,r=>r.a&&r.a.tss))}</span></div><div><small>Media semanal (4 sem.)</small><span class="num">${fmt(sum(m4,r=>r.a&&r.a.tss)/4)} TSS</span></div></div>
+  ${state?`<p class="note">Estado: ${state}. Orientativo: se calcula solo con las salidas de este simulador y en este aparato.${tssBy.size&&today-Math.min(...tssBy.keys())<42*864e5?' Aún hay menos de 6 semanas de datos, así que la forma física (CTL) sale más baja de lo real y la frescura más negativa: no te fíes de ella hasta entonces.':''}</p>`:''}`;
+}
+
+/* ---------- importar entrenos de Zwift (.zwo) ---------- */
+function zwoToText(xml){
+  const d=new DOMParser().parseFromString(xml,'application/xml');if(d.querySelector('parsererror'))throw new Error('El archivo .zwo no se puede leer.');
+  const wo=d.querySelector('workout');if(!wo)throw new Error('El archivo no tiene bloques de entreno.');
+  const pc=v=>Math.round(parseFloat(v)*100),sec=v=>Math.max(1,Math.round(parseFloat(v))),A=(e,...n)=>{for(const k of n){const v=e.getAttribute(k);if(v!=null)return v}return null};
+  const out=[];
+  for(const e of wo.children){const tg=e.tagName.toLowerCase(),du=A(e,'Duration');
+    if(tg==='steadystate')out.push(`${sec(du)}s ${pc(A(e,'Power','PowerLow'))}%`);
+    else if(tg==='warmup'||tg==='cooldown'||tg==='ramp'){const a=pc(A(e,'PowerLow')),b=pc(A(e,'PowerHigh'));out.push(`${sec(du)}s ${a}-${b}%`)}
+    else if(tg==='intervalst')out.push(`${Math.min(30,+A(e,'Repeat')||1)}x ${sec(A(e,'OnDuration'))}s ${pc(A(e,'OnPower','PowerOnHigh','PowerOnLow'))}% / ${sec(A(e,'OffDuration'))}s ${pc(A(e,'OffPower','PowerOffLow','PowerOffHigh'))}%`);
+    else if(tg==='freeride')out.push(`${sec(du)}s 60%`);
+    else if(tg==='maxeffort')out.push(`${sec(du)}s 150%`);
+  }
+  if(!out.length)throw new Error('No he encontrado bloques que entienda en el .zwo.');
+  const nm=(d.querySelector('workout_file > name')||{}).textContent;
+  return{name:(nm||'Entreno de Zwift').trim().slice(0,80),txt:out.join('\n')};
+}
+$('#wZwo').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const z=zwoToText(await f.text());$('#wTxt').value=z.txt;WK.zwoName=z.name;WK.zwoTxt=z.txt;wkSummary();toast('Entreno importado: '+z.name+'. Los bloques libres van al 60 % y los esfuerzos máximos al 150 %.',7000)}
+  catch(err){$('#wErr').textContent=err.message;$('#wErr').classList.remove('hide')}};
+
 /* ---------- biblioteca e historial (en este dispositivo) ---------- */
 let dbP=null;
-function idb(){return dbP||(dbP=new Promise((res,rej)=>{if(!window.indexedDB)return rej(new Error('sin IndexedDB'));const q=indexedDB.open('rodillo3d',1);q.onupgradeneeded=()=>{const d=q.result;d.createObjectStore('routes',{keyPath:'key'});d.createObjectStore('rides',{keyPath:'id',autoIncrement:true})};q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)}))}
+function idb(){return dbP||(dbP=new Promise((res,rej)=>{if(!window.indexedDB)return rej(new Error('sin IndexedDB'));const q=indexedDB.open('rodillo3d',2);q.onupgradeneeded=()=>{const d=q.result,n=d.objectStoreNames;if(!n.contains('routes'))d.createObjectStore('routes',{keyPath:'key'});if(!n.contains('rides'))d.createObjectStore('rides',{keyPath:'id',autoIncrement:true});if(!n.contains('live'))d.createObjectStore('live',{keyPath:'k'})};q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)}))}
 async function dbReq(store,mode,fn){const d=await idb();return new Promise((res,rej)=>{const t=d.transaction(store,mode),q=fn(t.objectStore(store));q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}
 const dbPut=(st,v)=>dbReq(st,'readwrite',o=>o.put(v)),dbGet=(st,k)=>dbReq(st,'readonly',o=>o.get(k)),dbAll=st=>dbReq(st,'readonly',o=>o.getAll()),dbDel=(st,k)=>dbReq(st,'readwrite',o=>o.delete(k));
 async function libSave(obj,r){
@@ -1421,8 +1509,8 @@ async function libSave(obj,r){
     await dbPut('routes',{key,name:r.name,src:obj.src||(old&&old.src)||'archivo',km:r.total/1000,up:r.up,climbs:r.climbs.length,pts:obj.pts.map(p=>[+p.lat.toFixed(6),+p.lon.toFixed(6),isFinite(p.ele)?Math.round(p.ele*10)/10:null]),added:old?old.added:Date.now(),used:Date.now(),rides:old?old.rides||0:0})}catch(e){console.warn('lib',e)}
 }
 async function saveRide(a,complete){
-  try{const rec={date:Date.now(),route:route.name,rk:routeKey(),km:S.dist/1000,time:S.t,up:S.up,complete,a:a&&{np:a.np,avg:a.avg,tss:a.tss,IF:a.IF,hAvg:a.hAvg,best:a.best},segs:SEG.list.filter(s=>s.done!=null).map(s=>({n:s.c.name,t:s.done,pb:s.isPB})),wk:WK.w?WK.w.name:null};
-    if(S.rideId)rec.id=S.rideId;S.rideId=await dbPut('rides',rec);
+  try{const rec={date:S.rec.length?S.rec[0].t:Date.now(),route:route.name,rk:routeKey(),km:S.dist/1000,time:S.t,up:S.up,complete,kj:Math.round(S.work/1000),tcx:S.rec.length>=30?tcx():null,name:actName(),desc:actDesc(),strava:S.uploadedUrl||null,a:a&&{np:a.np,avg:a.avg,tss:a.tss,IF:a.IF,hAvg:a.hAvg,best:a.best},segs:SEG.list.filter(s=>s.done!=null).map(s=>({n:s.c.name,t:s.done,pb:s.isPB})),wk:WK.w?WK.w.name:null};
+    if(S.rideId){rec.id=S.rideId;const old=await dbGet('rides',S.rideId);if(old&&old.strava&&!rec.strava)rec.strava=old.strava}S.rideId=await dbPut('rides',rec);liveClear();if(S.uploadedUrl&&!rec.strava)rideMark(S.rideId,S.uploadedUrl);
     if(complete){const rt=await dbGet('routes',rec.rk);if(rt){rt.rides=(rt.rides||0)+1;rt.used=Date.now();await dbPut('routes',rt)}}}catch(e){console.warn('ride',e)}
 }
 let libTab='lib';
@@ -1436,9 +1524,16 @@ async function libRender(){
       B.querySelectorAll('[data-go]').forEach(b=>b.onclick=async()=>{const r=await dbGet('routes',b.dataset.go);if(!r)return;$('#ovLib').classList.add('hide');loadRoute({name:r.name,src:r.src,pts:r.pts.map(q=>({lat:q[0],lon:q[1],ele:q[2]==null?NaN:q[2]}))})});
       B.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{await dbDel('routes',b.dataset.del);libRender()});
     }else if(libTab==='his'){
-      const rs=(await dbAll('rides')).sort((a,b)=>b.date-a.date).slice(0,100);
-      B.innerHTML=rs.length?rs.map(r=>`<div class="li"><div><b>${esc(r.route)}</b><small>${new Date(r.date).toLocaleString('es-ES',{dateStyle:'medium',timeStyle:'short'})} · ${fmt(r.km,1)} km · ${tfmt(r.time)} · ${fmt(r.up)} m+${r.a?` · NP ${r.a.np} W · TSS ${r.a.tss}`:''}${r.wk?' · '+esc(r.wk):''}${r.complete?'':' · sin terminar'}</small>${r.segs&&r.segs.length?`<small>${r.segs.map(x=>`${esc(x.n)} ${tfmt(x.t)}${x.pb?' (mejor marca)':''}`).join(' · ')}</small>`:''}</div><div class="acts"><button data-rdel="${r.id}" aria-label="Borrar salida">Borrar</button></div></div>`).join(''):'<p class="note">Todavía no hay salidas. Se guardan aquí al terminar cada una.</p>';
-      B.querySelectorAll('[data-rdel]').forEach(b=>b.onclick=async()=>{await dbDel('rides',+b.dataset.rdel);libRender()});
+      const all=(await dbAll('rides')).sort((a,b)=>b.date-a.date),rs=all.slice(0,100);
+      B.innerHTML=(all.length?loadHTML(all):'')+(rs.length?rs.map(r=>`<div class="li"><div><b>${esc(r.route)}</b><small>${new Date(r.date).toLocaleString('es-ES',{dateStyle:'medium',timeStyle:'short'})} · ${fmt(r.km,1)} km · ${tfmt(r.time)} · ${fmt(r.up)} m+${r.a?` · NP ${r.a.np} W · TSS ${r.a.tss}`:''}${r.wk?' · '+esc(r.wk):''}${r.complete?'':' · sin terminar'}</small>${r.segs&&r.segs.length?`<small>${r.segs.map(x=>`${esc(x.n)} ${tfmt(x.t)}${x.pb?' (mejor marca)':''}`).join(' · ')}</small>`:''}</div><div class="acts">${r.strava?(/^https:\/\/www\.strava\.com\//.test(r.strava)?`<a class="btn" href="${esc(r.strava)}" target="_blank" rel="noopener">Strava ✓</a>`:'<span class="note">En Strava ✓</span>'):(r.tcx?`<button data-up="${r.id}">Subir a Strava</button>`:'')}${r.tcx?`<button data-tcx="${r.id}" aria-label="Descargar TCX">TCX</button>`:''}<button data-rdel="${r.id}" aria-label="Borrar salida">Borrar</button></div></div>`).join(''):'<p class="note">Todavía no hay salidas. Se guardan aquí al terminar cada una.</p>');
+      B.querySelectorAll('[data-rdel]').forEach(b=>b.onclick=async()=>{if(!confirmDel(b))return;await dbDel('rides',+b.dataset.rdel);libRender()});
+      B.querySelectorAll('[data-tcx]').forEach(b=>b.onclick=async()=>{const r=await dbGet('rides',+b.dataset.tcx);if(!r||!r.tcx)return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([r.tcx],{type:'application/xml'}));a.download=`rodillo3d-${new Date(r.date).toISOString().slice(0,10)}.tcx`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)});
+      B.querySelectorAll('[data-up]').forEach(b=>b.onclick=async()=>{
+        if(!ST.helper||!ST.connected){toast('Conecta Strava primero (botón Strava de arriba).',5000);return}
+        const r=await dbGet('rides',+b.dataset.up);if(!r||!r.tcx)return;b.disabled=true;b.textContent='Subiendo…';
+        try{const j=await stUploadAny(r.tcx,r.name||('Rodillo 3D · '+r.route),r.desc||'',extId(r.date));
+          if(j.ok){await rideMark(r.id,j.url||'enviada');toast(j.dup?'Esa salida ya estaba en Strava.':'Subida a Strava.',5000);libRender()}else{b.disabled=false;b.textContent='Subir a Strava';toast('No se pudo subir: '+(j.error||'error'),7000)}}
+        catch(e){b.disabled=false;b.textContent='Subir a Strava';toast('No se pudo conectar con Strava.',6000)}});
     }else{
       if(!ST.helper){B.innerHTML='<p class="note">Para ver tus rutas de Strava, abre el simulador desde tu dirección de GitHub (en el iPad, con Bluefy) o con Abrir Rodillo3D.command en el Mac.</p>';return}
       if(!ST.connected){B.innerHTML='<p class="note">Primero conecta Strava con el botón «Strava» de arriba.</p>';return}
@@ -1466,8 +1561,8 @@ $('#tLib').onclick=()=>{libTab='lib';libRender()};$('#tStr').onclick=()=>{libTab
 $('#libClose').onclick=()=>$('#ovLib').classList.add('hide');
 
 /* ---------- cambios virtuales ---------- */
-const GEARS=Array.from({length:24},(_,i)=>34/34*Math.pow(50/11/(34/34),i/23));
-const COMBOS=[];[34,50].forEach(c=>[11,12,13,14,15,17,19,21,24,27,30,34].forEach(k=>COMBOS.push([c,k,c/k])));
+const GEARS=[.75,.87,.99,1.11,1.23,1.38,1.53,1.68,1.86,2.04,2.22,2.40,2.61,2.82,3.03,3.24,3.49,3.74,3.99,4.24,4.54,4.84,5.14,5.49]; // las 24 marchas virtuales de Zwift
+const COMBOS=[];[34,50,53].forEach(c=>[10,11,12,13,14,15,17,19,21,24,27,30,34,40,45].forEach(k=>COMBOS.push([c,k,c/k])));
 function gearLabel(i){const r=GEARS[i];let best=COMBOS[0];for(const c of COMBOS)if(Math.abs(Math.log(c[2]/r))<Math.abs(Math.log(best[2]/r)))best=c;return best[0]+'×'+best[1]}
 function gearOffset(){if(!set.vshift)return 0;return Math.max(-.08,Math.min(.08,.1*Math.log(GEARS[set.gear]/GEARS[11])))}
 function shift(d){if(!set.vshift)return;set.gear=Math.max(0,Math.min(23,set.gear+d));BT.lastSend=0;saveSet()}
@@ -1499,7 +1594,7 @@ function puPanel(){
 
 /* ---------- flujo ---------- */
 function resetRide(){
-  Object.assign(S,{rideId:null,dist:0,v:0,run:false,t:0,up:0,lastE:null,work:0,rec:[],lastRec:0,done:false,draft:false,uploaded:false});
+  Object.assign(S,{uploadedUrl:null,rideId:null,dist:0,v:0,run:false,t:0,up:0,lastE:null,work:0,rec:[],lastRec:0,done:false,draft:false,uploaded:false});
   S.gs=[];camInit=false;$('#bGo').textContent='Empezar';$('#bUp').disabled=false;$('#eStrava').classList.add('hide');makeBots();segReset();ghostLoad();puReset();if(WK.w){WK.t0=0;WK.done=false}
 }
 function loadRoute(obj){
@@ -1508,8 +1603,9 @@ function loadRoute(obj){
     toast(MODE2D?'Preparando la ruta…':'Generando el mundo 3D (descargando el relieve real)…',4000);
     setTimeout(async()=>{
       try{
-        route=r;if(MODE2D)prep2D(r);else await buildWorld(r);resetRide();me.g.visible=true;drawBases();drawList();
+        route=r;r.demo=!!obj.demo;if(MODE2D)prep2D(r);else await buildWorld(r);resetRide();me.g.visible=true;drawBases();drawList();
         libSave(obj,r);
+        if(obj.after)obj.after();
         $('#rName').textContent=r.name;$('#rKm').textContent=fmt(r.total/1000,1);$('#rUp').textContent=fmt(r.up);$('#rMax').textContent=fmt(r.gmax*100,1);
         const extra=[];if(r.climbs.length)extra.push(`${r.climbs.length===1?'1 subida cronometrada':r.climbs.length+' subidas cronometradas'} (segmentos)`);if(GH.data)extra.push(`tu mejor tiempo en esta ruta: ${tfmt(GH.data.t)}`);
         if(!MODE2D)extra.push(r.realTerrain?'relieve real del terreno':'relieve aproximado (no se pudo descargar el real)');
@@ -1540,7 +1636,8 @@ function finish(complete){
   if(!S.uploaded)$('#eStrava').classList.add('hide');
   $('#bUp').disabled=S.uploaded;
   $('#ovEnd').classList.remove('hide');drawChart();
-  if(S.t>=60)saveRide(an,complete);
+  const bf=$('#bFtpSet');if(bf)bf.onclick=()=>{set.ftp=+bf.dataset.ftp;saveSet();bf.disabled=true;bf.textContent='FTP actualizado';toast('FTP guardado: '+set.ftp+' W. Los entrenos y las zonas lo usarán a partir de ahora.',6000)};
+  if(S.t>=60)saveRide(an,complete);else liveClear();
   if(complete&&set.autoUp&&ST.connected)uploadStrava();
 }
 $('#file').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(f)readFile(f);e.target.value=''});
@@ -1563,14 +1660,14 @@ const drop=$('#drop');
 ['dragleave','drop'].forEach(t=>addEventListener(t,e=>{e.preventDefault();drop.classList.remove('on')}));
 addEventListener('drop',e=>{const f=e.dataTransfer&&e.dataTransfer.files[0];if(f)readFile(f)});
 $('#bSet').onclick=()=>{
-  $('#sRider').value=set.rider;$('#sBikeT').value=set.bikeT;$('#sWheelT').value=set.wheelT;$('#sVshift').checked=set.vshift;$('#sShiftM').value=set.shiftMode||'cog';$('#sPace').value=set.pace;$('#sPups').checked=set.pups;garNote();$('#sDiff').value=set.diff;$('#sDiffV').textContent=set.diff+' %';$('#sLane').value=String(set.lane);
+  $('#sRider').value=set.rider;$('#sFtp').value=set.ftp;$('#sBikeT').value=set.bikeT;$('#sWheelT').value=set.wheelT;$('#sVshift').checked=set.vshift;$('#sShiftM').value=set.shiftMode||'cog';$('#sPace').value=set.pace;$('#sPups').checked=set.pups;garNote();$('#sDiff').value=set.diff;$('#sDiffV').textContent=set.diff+' %';$('#sLane').value=String(set.lane);
   $('#sQual').value=String(set.quality);$('#sView').value=set.view;$('#gpuInfo').textContent=`Gráfica: ${GPU||'sin 3D'}${SOFT?' (sin tarjeta gráfica)':''} · vista ${MODE2D?'ligera':'3D'} · ${Math.round(fpsNow)} fps · calidad ${QN[Q.lv]}`;$('#sFixed').value=set.fixed;$('#sOthers').value=set.others;$('#sAuto').checked=set.autoUp;$('#sGhost').checked=set.ghost;$('#sName').value=set.actName;$('#ovSet').classList.remove('hide');
 };
 $('#sDiff').oninput=e=>$('#sDiffV').textContent=e.target.value+' %';
 function garNote(){const b=BIKES[$('#sBikeT').value],w=WHEELS[$('#sWheelT').value];$('#garNote').textContent=`Bici completa: ${fmt(b.kg+w.kg,1)} kg · resistencia aerodinámica (CdA) ${fmt(.32+b.cda+w.cda,3)} m² · rodadura ${fmt(b.crr,4)}`}
 $('#sBikeT').onchange=$('#sWheelT').onchange=garNote;
 $('#bSetOk').onclick=()=>{
-  const rv=+$('#sRider').value;if(rv>=30&&rv<=150)set.rider=rv;const gb=set.bikeT+set.wheelT;set.bikeT=$('#sBikeT').value;set.wheelT=$('#sWheelT').value;if(gb!==set.bikeT+set.wheelT)rebuildMe();set.vshift=$('#sVshift').checked;set.shiftMode=$('#sShiftM').value;set.pace=$('#sPace').value;set.pups=$('#sPups').checked;
+  const rv=+$('#sRider').value;if(rv>=30&&rv<=150)set.rider=rv;const fv=+$('#sFtp').value;if(fv>=80&&fv<=500)set.ftp=Math.round(fv);const gb=set.bikeT+set.wheelT;set.bikeT=$('#sBikeT').value;set.wheelT=$('#sWheelT').value;if(gb!==set.bikeT+set.wheelT)rebuildMe();set.vshift=$('#sVshift').checked;set.shiftMode=$('#sShiftM').value;set.pace=$('#sPace').value;set.pups=$('#sPups').checked;
   set.diff=+$('#sDiff').value;set.lane=+$('#sLane').value;
   const ws=parseWatts($('#sFixed').value);set.fixed=ws.join(', ');set.others=Math.max(0,Math.min(10,Math.round(+$('#sOthers').value||0)));
   const nv=$('#sView').value;if(nv!==set.view){set.view=nv;toast('El cambio de vista se aplica al recargar la página (Cmd+R).',6000)}set.autoUp=$('#sAuto').checked;const ng=$('#sGhost').checked;if(ng!==set.ghost){set.ghost=ng;if(S.t===0)ghostLoad()}set.quality=$('#sQual').value;if(set.quality!=='auto')setQuality(+set.quality);set.actName=$('#sName').value.trim().slice(0,120);
@@ -1587,7 +1684,7 @@ addEventListener('keydown',e=>{
 });
 if(!navigator.bluetooth){const b=$('#bt');b.textContent='Este navegador no tiene Bluetooth web: puedes rodar con el teclado (↑ ↓). Para el rodillo, abre el simulador en Google Chrome o Edge.';b.classList.remove('hide')}
 addEventListener('resize',()=>{if(renderer){renderer.setPixelRatio(Q.pr);renderer.setSize(innerWidth,innerHeight)}else size2D();cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();drawBases()});
-stravaStatus();if(DIRECT)sdCallback();
+stravaStatus();if(DIRECT)sdCallback();liveOffer();
 
 /* ---------- vista ligera: carretera pseudo-3D dibujada con el procesador ---------- */
 const c2=MODE2D?document.createElement('canvas'):null,g2=c2?c2.getContext('2d',{alpha:false}):null;
@@ -1727,12 +1824,12 @@ function frame(now){
   if(MODE2D)draw2D(dt);else updateScene(dt);
   fpsTick(now);
   if(!MODE2D&&now-cullT>400){cullT=now;cullTrees()}
-  if(now-hudT>100){hudT=now;drawHud(now);sendGrade(now)}
+  if(now-hudT>100){hudT=now;drawHud(now);sendGrade(now);if(S.run&&now-liveT>30000){liveT=now;liveSave()}}
   if(now-listT>500){listT=now;drawList()}
   if(now-labT>1000){labT=now;bots.forEach(b=>{if(b.m.g.visible&&b.lab.visible)drawLabel(b)})}
   if(renderer)renderer.render(scene,cam);
 }
-window.__rodillo={props:()=>props2,clickMsg,S,set,ST,get route(){return route},get bots(){return bots},loadRoute,demoGPX,start,physics,updateScene,tcx,at,finish,uploadStrava,stravaStatus};
+window.__rodillo={sendGrade,props:()=>props2,clickMsg,liveSave,zwoToText,loadHTML,WK,GEARS,get BT(){return BT},S,set,ST,get route(){return route},get bots(){return bots},loadRoute,demoGPX,start,physics,updateScene,tcx,at,finish,uploadStrava,stravaStatus};
 requestAnimationFrame(frame);
 }
 </script>
