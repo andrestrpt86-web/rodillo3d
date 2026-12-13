@@ -55,6 +55,15 @@ a{color:#ffb199}
 #pwr{position:fixed;left:10px;bottom:156px;display:flex;gap:6px}#pwr button{background:var(--panel);min-width:56px;min-height:48px;font:700 18px "Barlow Condensed",sans-serif}
 @media(hover:none){#keys{display:none}}
 #keys{position:fixed;left:10px;bottom:116px;background:var(--panel);border-radius:10px;padding:6px 10px;color:var(--mute);font-size:13px}
+#seg{position:fixed;top:146px;left:50%;transform:translateX(-50%);background:var(--panel);border-radius:12px;padding:8px 14px;text-align:center;display:flex;flex-direction:column;gap:2px;min-width:240px;max-width:90vw}
+#seg b{font:800 20px "Barlow Condensed",sans-serif}#seg span{font-size:14px;color:var(--mute)}#seg .gd{color:var(--ok);font-weight:600}#seg .bd{color:#ff8a6b;font-weight:600}#seg .kom{color:#ffd166;font-weight:700}
+#wk{position:fixed;right:10px;bottom:116px;width:300px;background:var(--panel);border-radius:14px;padding:10px 12px}
+#wk .wkh{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+#wk .wkm{display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:0 8px;margin:4px 0}
+#wk .wkm .num{font-size:40px;line-height:1}#wk .wkm small{color:var(--mute)}
+#wkc{width:100%;height:54px;display:block;margin-top:6px;border-radius:6px;background:rgba(255,255,255,.05)}
+textarea{width:100%;background:#0b1410;border:1px solid var(--line);border-radius:8px;padding:8px;font:15px/1.4 ui-monospace,Menlo,monospace;color:var(--ink)}
+@media(max-width:760px){#wk{width:220px}#seg{top:auto;bottom:170px}}
 #toast{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);background:#111;border:1px solid var(--line);padding:10px 16px;border-radius:10px;max-width:min(560px,90vw);text-align:center;z-index:40}
 @media(max-width:760px){#side{width:130px}#map{width:130px;height:120px}#riders{display:none}#hud .num{font-size:24px}#hud .big .num{font-size:40px}#grade{top:auto;bottom:116px}#keys{display:none}}
 </style>
@@ -67,6 +76,7 @@ a{color:#ffb199}
   <span id="sp"></span>
   <button id="bStrava">Strava</button>
   <button id="bCam" title="Cambiar cámara (tecla C)">Cámara</button>
+  <button id="bWk">Entreno</button>
   <button id="bSet">Ajustes</button>
   <button id="bEnd">Terminar</button>
   <button id="bGo" class="pri">Empezar</button>
@@ -81,8 +91,11 @@ a{color:#ffb199}
   <div><small>Desnivel +</small><span class="num"><span id="hA">0</span> <small>m</small></span></div>
   <div><small>Potencia media</small><span class="num"><span id="hAP">0</span> <small>W</small></span></div>
   <div><small>Altitud</small><span class="num"><span id="hE">0</span> <small>m</small></span></div>
+  <div id="hGw" class="hide"><small>Fantasma (tu mejor)</small><span class="num" id="hGh">–</span></div>
 </div>
 <div id="grade"><span class="num" id="hG">0,0 %</span><small>pendiente</small></div>
+<div id="seg" class="hide" aria-live="polite"></div>
+<div id="wk" class="hide"><div class="wkh"><span id="wkName"></span><span id="wkLeft"></span></div><div class="wkm"><span class="num" id="wkT">0</span><small>W objetivo · <span id="wkPct"></span></small><span class="num" id="wkB" style="font-size:26px">0:00</span><small>quedan en este bloque</small></div><div id="wkNext" class="note"></div><canvas id="wkc"></canvas></div>
 <div id="side"><canvas id="map"></canvas><div id="riders"><h3>Ciclistas cerca</h3><div id="rList"></div></div></div>
 <canvas id="prof"></canvas>
 <div id="pwr"><button id="pm50" aria-label="Bajar 50 vatios">−50</button><button id="pm10" aria-label="Bajar 10 vatios">−10</button><button id="pp10" aria-label="Subir 10 vatios">+10</button><button id="pp50" aria-label="Subir 50 vatios">+50</button></div>
@@ -162,6 +175,7 @@ code{background:#0b1410;padding:1px 5px;border-radius:5px}
     <p class="note">Cada número es un ciclista que sale contigo y mantiene esa potencia toda la ruta, también en las bajadas. Déjalo vacío si no quieres ninguno.</p>
     <label class="f">Ciclistas variados (0–10)<input type="number" id="sOthers" min="0" max="10" step="1"></label>
     <p class="note">Escaladores, gente que hace series y gente de ritmo cambiante, repartidos por delante y por detrás. Los cambios se aplican al empezar la ruta.</p>
+    <label class="c"><input type="checkbox" id="sGhost"> Correr contra el fantasma de mi mejor tiempo en la ruta</label>
     <h3>Strava</h3>
     <label class="c"><input type="checkbox" id="sAuto"> Subir la salida a Strava automáticamente al acabar la ruta</label>
     <label class="f">Nombre de la actividad<input type="text" id="sName" placeholder="Rodillo 3D · nombre de la ruta"></label>
@@ -206,10 +220,25 @@ code{background:#0b1410;padding:1px 5px;border-radius:5px}
   </div>
 </div>
 
+<div class="ov hide" id="ovWk">
+  <div class="card">
+    <h2>Entrenamiento</h2>
+    <label class="f">Tu FTP (W)<input type="number" id="wFtp" min="80" max="500" step="1"></label>
+    <label class="f">Plantilla<select id="wPre"></select></label>
+    <label for="wTxt" style="display:block;margin-top:10px">Bloques (puedes cambiarlos)</label>
+    <textarea id="wTxt" rows="6" spellcheck="false"></textarea>
+    <p class="note">Una línea por bloque: duración y % de tu FTP o vatios. Ejemplos: <code>10min 50-75%</code> (calentamiento en rampa), <code>3x 10min 90% / 5min 55%</code> (series), <code>30s 300W</code>.</p>
+    <div id="wSum" class="stv ok"></div><div id="wErr" class="err hide"></div>
+    <label class="c"><input type="checkbox" id="wErg"> Modo ERG: el rodillo fija la potencia de cada bloque (no notarás las cuestas)</label>
+    <div class="row"><button class="pri" id="wGo">Empezar entreno</button><button id="wStop">Quitar entreno</button><button id="wClose">Cerrar</button></div>
+  </div>
+</div>
+
 <div class="ov hide" id="ovEnd">
   <div class="card">
     <h1 id="eTitle">¡Ruta completada!</h1>
     <div class="stats" id="eStats"></div>
+    <div id="eSeg"></div>
     <div id="eStrava" class="stv hide"></div>
     <div class="row"><button class="pri" id="bUp">Subir a Strava</button><button id="bExport">Descargar TCX</button><button id="bResume" class="hide">Seguir rodando</button><button id="bAgain">Repetir ruta</button><button id="bOther">Otra ruta</button></div>
     <p class="note">El TCX lleva potencia, cadencia, pulso, velocidad y el recorrido. Para subirlo a mano: Strava › Subir actividad › Archivo, y márcalo como «Ciclismo virtual».</p>
@@ -222,7 +251,7 @@ code{background:#0b1410;padding:1px 5px;border-radius:5px}
 const $=s=>document.querySelector(s);
 const R=6371000,D2R=Math.PI/180;
 const fmt=(v,d=0)=>v.toLocaleString('es-ES',{minimumFractionDigits:d,maximumFractionDigits:d});
-const set={rider:75,bike:8.5,diff:50,lane:1.6,cam:0,fixed:'150, 180, 210, 250',others:6,autoUp:true,actName:'',quality:'auto',view:'auto'};
+const set={rider:75,bike:8.5,diff:50,lane:1.6,cam:0,fixed:'150, 180, 210, 250',others:6,autoUp:true,actName:'',quality:'auto',view:'auto',ftp:200,erg:true,ghost:true};
 try{Object.assign(set,JSON.parse(localStorage.getItem('rodillo3d')||'{}'))}catch(e){}
 const saveSet=()=>{try{localStorage.setItem('rodillo3d',JSON.stringify(set))}catch(e){}};
 let toastT=0;
@@ -341,7 +370,20 @@ function buildRoute(pts,name){
   for(let i=0;i<n;i++){const a=Math.max(0,i-kg),b=Math.min(n-1,i+kg);g[i]=Math.max(-.25,Math.min(.25,(e[b]-e[a])/((b-a)*step)))}
   let up=0,mn=1e9,mx=-1e9,gmax=0;
   for(let i=0;i<n;i++){if(i&&e[i]>e[i-1])up+=e[i]-e[i-1];mn=Math.min(mn,e[i]);mx=Math.max(mx,e[i]);gmax=Math.max(gmax,g[i])}
-  return {n,step,total:(n-1)*step,x,z,e,g,lat:LA,lon:LO,name,up,minE:mn,maxE:mx,gmax,noEle:!has};
+  const r={n,step,total:(n-1)*step,x,z,e,g,lat:LA,lon:LO,name,up,minE:mn,maxE:mx,gmax,noEle:!has};
+  r.climbs=detectClimbs(r);return r;
+}
+function detectClimbs(r){
+  const e=r.e,st=r.step,n=r.n,out=[];let lo=0,hi=0,inC=false;
+  const fin=()=>{const len=(hi-lo)*st,gain=e[hi]-e[lo];if(gain>=40&&len>=800&&gain/len>=.03){let mg=0;for(let i=lo;i<=hi;i++)mg=Math.max(mg,r.g[i]);
+    const sc=len*gain/len*100;out.push({d0:lo*st,d1:hi*st,len,gain,avg:gain/len,max:mg,e0:e[lo],e1:e[hi],cat:sc>=80000?'HC':sc>=64000?'Cat. 1':sc>=32000?'Cat. 2':sc>=16000?'Cat. 3':sc>=8000?'Cat. 4':''})}};
+  for(let j=0;j<n;j++){
+    if(!inC){if(e[j]<e[lo])lo=j;if(e[j]-e[lo]>=15){inC=true;hi=j}}
+    else{if(e[j]>e[hi])hi=j;if(e[hi]-e[j]>=20){fin();inC=false;lo=j}}
+  }
+  if(inC)fin();
+  out.forEach((c,i)=>c.name='Subida '+(i+1));
+  return out;
 }
 function at(r,d){
   d=Math.max(0,Math.min(d,r.total));
@@ -396,7 +438,15 @@ let sky;
   sky.renderOrder=-1;scene.add(sky);
 }
 
-let world=null,route=null,terrain=null;
+const clouds=new THREE.Group();scene.add(clouds);
+{
+  const c=document.createElement('canvas');c.width=256;c.height=128;const x=c.getContext('2d'),rr=rng(5);
+  for(let k=0;k<14;k++){const cx=40+rr()*176,cy=50+rr()*40,r0=18+rr()*30,g=x.createRadialGradient(cx,cy,0,cx,cy,r0);g.addColorStop(0,'rgba(255,255,255,.95)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.beginPath();x.arc(cx,cy,r0,0,7);x.fill()}
+  const tex=new THREE.CanvasTexture(c),cr=rng(11);
+  for(let k=0;k<16;k++){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false,fog:false,opacity:.9}));
+    const a=cr()*Math.PI*2,R0=500+cr()*500;sp.position.set(Math.cos(a)*R0,240+cr()*220,Math.sin(a)*R0);const sc=380+cr()*420;sp.scale.set(sc,sc*.45,1);sp.renderOrder=-1;clouds.add(sp)}
+}
+let world=null,route=null,terrain=null,props2=[];
 function disposeWorld(){
   if(!world)return;
   scene.remove(world);
@@ -518,14 +568,52 @@ function buildTrees(r,T,grp){
 }
 function bannerMat(txt){
   const c=document.createElement('canvas');c.width=512;c.height=96;const x=c.getContext('2d');
-  x.fillStyle='#ff5a2b';x.fillRect(0,0,512,96);x.fillStyle='#fff';x.font='800 64px "Barlow Condensed",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(txt,256,52);
-  return new THREE.MeshLambertMaterial({map:new THREE.CanvasTexture(c),side:THREE.DoubleSide});
+  x.fillStyle=txt.includes('CIMA')||txt.includes('INICIO')?'#c21f3a':'#ff5a2b';x.fillRect(0,0,512,96);x.fillStyle='#fff';let fs=64;x.font=`800 ${fs}px "Barlow Condensed",sans-serif`;while(x.measureText(txt).width>480&&fs>24){fs-=4;x.font=`800 ${fs}px "Barlow Condensed",sans-serif`}x.textAlign='center';x.textBaseline='middle';x.fillText(txt,256,52);
+  return new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),side:THREE.DoubleSide});
 }
 function arch(r,d,txt,grp){
   const p=at(r,d),g=new THREE.Group(),post=new THREE.MeshLambertMaterial({color:0x222222});
   for(const s of[-5.2,5.2]){const m=new THREE.Mesh(new THREE.BoxGeometry(.35,6,.35),post);m.position.set(s,3,0);g.add(m)}
-  const b=new THREE.Mesh(new THREE.PlaneGeometry(10.8,2),bannerMat(txt));b.position.set(0,5.4,0);g.add(b);
+  const b=new THREE.Mesh(new THREE.PlaneGeometry(10.8,2),bannerMat(txt));b.position.set(0,5.4,0);b.rotation.y=Math.PI;g.add(b);
   g.position.set(p.x,p.e,p.z);g.rotation.y=Math.atan2(p.hx,p.hz);grp.add(g);
+}
+function genProps(r,T){
+  const rnd=rng(1234),out=[];
+  for(let d=1200+rnd()*1800;d<r.total-400;d+=3500+rnd()*5500){
+    const n=5+Math.floor(rnd()*9);
+    for(let k=0;k<n;k++){
+      const dd=Math.max(60,Math.min(r.total-60,d+(rnd()-.5)*450)),side=rnd()<.5?-1:1,off=14+rnd()*45,p=at(r,dd),x=p.x-p.hz*off*side,z=p.z+p.hx*off*side;
+      if(T&&T.d(x,z)<12)continue;
+      out.push({k:'house',d:dd,lat:off*side,x,z,y:T?T.h(x,z):p.e,w:6+rnd()*5,dep:6+rnd()*4,h:rnd()<.3?6.5+rnd()*1.5:3.8+rnd()*1.6,col:[0xf3efe6,0xe9dcc0,0xe3c79a,0xffffff][Math.floor(rnd()*4)],yaw:Math.atan2(p.hx,p.hz)+(rnd()<.3?Math.PI/2:0)});
+    }
+  }
+  for(let d=40;d<r.total;d+=90){if(rnd()>.25)continue;const side=rnd()<.5?-1:1,off=8+rnd()*70,p=at(r,d),x=p.x-p.hz*off*side,z=p.z+p.hx*off*side;if(T&&T.d(x,z)<8)continue;out.push({k:'rock',d,lat:off*side,x,z,y:T?T.h(x,z):p.e,sc:.6+rnd()*1.8,yaw:rnd()*6})}
+  for(let k=1;k*1000<r.total-100;k++){const p=at(r,k*1000);out.push({k:'km',d:k*1000,lat:4.7,x:p.x-p.hz*4.7,z:p.z+p.hx*4.7,y:p.e,n:k})}
+  r.climbs.forEach(c=>{out.push({k:'arch',d:c.d0+3,txt:`${c.name.toUpperCase()} · INICIO`});out.push({k:'arch',d:c.d1,txt:`${c.name.toUpperCase()} · CIMA`})});
+  return out.sort((a,b)=>a.d-b.d);
+}
+function instChunks(items,geo,mat,mfn,cfn,grp,near){
+  const chunks=new Map();items.forEach(o=>{const k=Math.floor(o.d/2000);if(!chunks.has(k))chunks.set(k,[]);chunks.get(k).push(o)});
+  const m=new THREE.Matrix4(),q=new THREE.Quaternion(),sv=new THREE.Vector3(),pv=new THREE.Vector3(),c=new THREE.Color(),E=new THREE.Euler();
+  for(const arr of chunks.values()){
+    const im=new THREE.InstancedMesh(geo,mat,arr.length);let cx=0,cz=0;
+    arr.forEach((o,i)=>{mfn(o,pv,sv,E);q.setFromEuler(E);m.compose(pv,q,sv);im.setMatrixAt(i,m);if(cfn){c.setHex(cfn(o));im.setColorAt(i,c)}cx+=o.x;cz+=o.z});
+    cx/=arr.length;cz/=arr.length;let rad=0;arr.forEach(o=>rad=Math.max(rad,Math.hypot(o.x-cx,o.z-cz)));
+    im.frustumCulled=false;grp.add(im);treeSegs.push({x:cx,z:cz,r:rad+30,ms:[im],near});
+  }
+}
+function kmMat(n){const c=document.createElement('canvas');c.width=128;c.height=64;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,128,64);x.fillStyle='#c21f3a';x.fillRect(0,0,128,16);x.fillStyle='#12201a';x.font='800 40px "Barlow Condensed",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('km '+n,64,42);return new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c)})}
+function buildProps(r,T,grp){
+  const all=genProps(r,T);props2=all;
+  const houses=all.filter(o=>o.k==='house'),rocks=all.filter(o=>o.k==='rock');
+  const wallG=new THREE.BoxGeometry(1,1,1);wallG.translate(0,.5,0);
+  const roofG=new THREE.ConeGeometry(1,1,4);roofG.rotateY(Math.PI/4);roofG.translate(0,.5,0);
+  instChunks(houses,wallG,new THREE.MeshLambertMaterial({color:0xffffff}),(o,p,sc,E)=>{p.set(o.x,o.y-.4,o.z);sc.set(o.w,o.h+.4,o.dep);E.set(0,o.yaw,0)},o=>o.col,grp);
+  instChunks(houses,roofG,new THREE.MeshLambertMaterial({color:0xb5523b}),(o,p,sc,E)=>{p.set(o.x,o.y+o.h,o.z);sc.set(o.w*.78,2+o.w*.12,o.dep*.78);E.set(0,o.yaw,0)},null,grp);
+  instChunks(rocks,new THREE.DodecahedronGeometry(1,0),new THREE.MeshLambertMaterial({color:0x8d8a83}),(o,p,sc,E)=>{p.set(o.x,o.y-o.sc*.3,o.z);sc.set(o.sc*1.3,o.sc*.8,o.sc);E.set(0,o.yaw,0)},null,grp,1200);
+  const postM=new THREE.MeshLambertMaterial({color:0xffffff}),postG=new THREE.BoxGeometry(.16,1.1,.16);postG.translate(0,.55,0);
+  for(const o of all.filter(o=>o.k==='km')){const g=new THREE.Group();const pm=new THREE.Mesh(postG,postM);g.add(pm);const sp=new THREE.Sprite(kmMat(o.n));sp.scale.set(1.5,.75,1);sp.position.set(0,1.6,0);g.add(sp);g.position.set(o.x,o.y,o.z);grp.add(g);treeSegs.push({x:o.x,z:o.z,r:2,ms:[g],near:500})}
+  for(const o of all.filter(o=>o.k==='arch'))arch(r,o.d,o.txt,grp);
 }
 function buildWorld(r){
   disposeWorld();treeSegs=[];
@@ -536,6 +624,7 @@ function buildWorld(r){
   const flat=g=>{const n=g.attributes.normal;for(let i=0;i<n.count;i++)n.setXYZ(i,0,1,0);return g};
   grp.add(road,new THREE.Mesh(flat(ribbon(r,-3.6-ws,-3.6,-sd,.1,10)),skm),new THREE.Mesh(flat(ribbon(r,3.6,3.6+ws,.1,-sd,10)),skm));
   buildTrees(r,terrain,grp);
+  buildProps(r,terrain,grp);
   arch(r,8,'SALIDA',grp);arch(r,r.total-2,'META',grp);
   scene.add(grp);world=grp;
 }
@@ -623,7 +712,7 @@ function botPower(b,g,dt){
 }
 
 /* ---------- estado y física ---------- */
-const S={dist:0,v:0,run:false,t:0,up:0,lastE:null,work:0,crank:0,sim:150,src:'teclado',pIn:0,cIn:0,hIn:0,tP:0,tC:0,tH:0,rec:[],lastRec:0,done:false,draft:false,uploaded:false};
+const S={gs:[],dist:0,v:0,run:false,t:0,up:0,lastE:null,work:0,crank:0,sim:150,src:'teclado',pIn:0,cIn:0,hIn:0,tP:0,tC:0,tH:0,rec:[],lastRec:0,done:false,draft:false,uploaded:false};
 function power(now){if(S.src==='teclado')return S.sim;return now-S.tP<3000?Math.max(0,S.pIn):0}
 function cadence(now){if(now-S.tC<3000)return S.cIn;if(S.src==='teclado')return S.sim>0?Math.round(78+S.sim/25):0;return 0}
 const CDA=.32;
@@ -641,16 +730,19 @@ function drafting(d,self){
   return false;
 }
 function physics(dt,now){
-  const P=power(now),m=set.rider+set.bike;
+  const wc=wkCur();if(wc&&S.src==='teclado')S.sim=wc.target;
+  const P=power(now),m=set.rider+set.bike,d0=S.dist;
   S.draft=drafting(S.dist,'me');
   const u={d:S.dist,v:S.v,draft:S.draft};advance(u,P,m,dt);S.dist=u.d;S.v=u.v;
   S.t+=dt;S.work+=P*dt;
+  while(S.gs.length<=S.t)S.gs.push(Math.round(S.dist*10)/10);
+  segMe(d0,S.dist,dt);
   const e=at(route,S.dist).e;if(S.lastE!=null&&e>S.lastE)S.up+=e-S.lastE;S.lastE=e;
   for(const b of bots){
     if(b.done)continue;
     if(b.t<b.delay){b.t+=dt;continue}
     b.draft=drafting(b.d,b);
-    const g=at(route,b.d).g;b.P=botPower(b,g,dt);advance(b,b.P,b.kg+8,dt);
+    const g=at(route,b.d).g,bd0=b.d;b.P=botPower(b,g,dt);advance(b,b.P,b.kg+8,dt);segBot(b,bd0,b.d,dt);
     if(b.d>=route.total-.5){b.done=true;b.v=0}
   }
   if(now-S.lastRec>=1000){S.lastRec=now;const q=at(route,S.dist);S.rec.push({t:Date.now(),lat:q.lat,lon:q.lon,e:q.e,d:S.dist,p:Math.round(P),c:Math.round(cadence(now)),h:now-S.tH<5000?S.hIn:0,v:S.v})}
@@ -673,6 +765,7 @@ function updateScene(dt){
     if(b.v>.3&&b.P>40){b.crank+=(80+b.P/30)/60*Math.PI*2*dt;b.m.pose(b.crank)}
     b.lab.visible=Q.labels&&Math.abs(b.d-S.dist)<160;
   }
+  if(GH.data){if(!GH.m)GH.m=makeGhost();const gd=ghostD();const v=Math.abs(gd-S.dist)<Q.bots&&gd<route.total;GH.m.g.visible=v;if(v){placeRider(GH.m,gd,set.lane-1.1);GH.m.wheels.forEach(w=>w.rotation.x+=S.v*dt/.34);GH.m.pose(S.crank+1)}}else if(GH.m)GH.m.g.visible=false;
   const look=at(route,S.dist+12),[back,up,side]=CAMS[set.cam];
   const cp=at(route,Math.max(0,S.dist-back*.6));
   const want=new THREE.Vector3(me.g.position.x-p.hx*back*.4-cp.hx*back*.6+rx*side,0,me.g.position.z-p.hz*back*.4-cp.hz*back*.6+rz*side);
@@ -682,7 +775,7 @@ function updateScene(dt){
   me.g.visible=set.cam!==3;
   if(!camInit){camPos.copy(want);camLook.copy(tgt);camInit=true}
   const k=1-Math.exp(-dt*(set.cam===3?12:4.5));camPos.lerp(want,k);camLook.lerp(tgt,k);
-  cam.position.copy(camPos);cam.lookAt(camLook);sky.position.copy(cam.position);
+  cam.position.copy(camPos);cam.lookAt(camLook);sky.position.copy(cam.position);clouds.position.copy(cam.position);
 }
 
 /* ---------- HUD, perfil, mapa y lista ---------- */
@@ -696,7 +789,9 @@ function drawBases(){
   const x=profBase.getContext('2d'),W=prof.width,H=prof.height,pad=H*.12,lo=route.minE,hi=Math.max(route.maxE,lo+50);
   profY=e=>H-pad-(e-lo)/(hi-lo)*(H-2.4*pad);
   for(let i=0;i<W;i++){const p=at(route,route.total*i/W);x.fillStyle=gradeCol(p.g);x.globalAlpha=.85;x.fillRect(i,profY(p.e),1.2,H-profY(p.e))}
-  x.globalAlpha=1;x.fillStyle='#dfe7e1';x.font=`${Math.round(H*.14)}px Barlow,sans-serif`;
+  x.globalAlpha=1;
+  for(const c of route.climbs){const a=c.d0/route.total*W,b=c.d1/route.total*W;x.fillStyle='rgba(255,255,255,.10)';x.fillRect(a,0,b-a,H);x.fillStyle='#ffd166';x.font=`700 ${Math.round(H*.13)}px Barlow,sans-serif`;x.fillText(c.name.replace('Subida ','S')+(c.cat?' '+c.cat.replace('Cat. ','C'):''),a+3,H*.4)}
+  x.fillStyle='#dfe7e1';x.font=`${Math.round(H*.14)}px Barlow,sans-serif`;
   x.fillText(`${fmt(route.maxE)} m`,8,pad*1.4);x.fillText(`${fmt(route.minE)} m`,8,H-6);
   mapBase=document.createElement('canvas');mapBase.width=map.width;mapBase.height=map.height;
   const m=mapBase.getContext('2d');let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;
@@ -718,9 +813,12 @@ function drawHud(now){
   $('#srcLbl').textContent=S.src==='teclado'?'Potencia (teclado)':'Potencia (rodillo)';
   $('#pwr').classList.toggle('hide',S.src!=='teclado'||!route);
   $('#draft').classList.toggle('hide',!(S.draft&&S.run));
+  const gw=$('#hGw');if(GH.data&&route){gw.classList.remove('hide');const gg=ghostGap(),el=$('#hGh');if(gg==null){el.textContent='llegó';el.style.color=''}else{el.textContent=(gg>0?'+':'−')+tfmt(Math.abs(gg));el.style.color=gg>0?'#ff8a6b':'#46d98a'}}else gw.classList.add('hide');
+  segPanel();wkPanel(P);
   if(!route||!profBase)return;
   const x=prof.getContext('2d');x.clearRect(0,0,prof.width,prof.height);x.drawImage(profBase,0,0);
   const px=S.dist/route.total*prof.width;x.fillStyle='rgba(0,0,0,.35)';x.fillRect(0,0,px,prof.height);
+  if(GH.data){const gd=ghostD(),gx=gd/route.total*prof.width;x.fillStyle='#fff';x.globalAlpha=.6;x.beginPath();x.arc(gx,profY(at(route,gd).e)-5,5,0,7);x.fill();x.globalAlpha=1}
   for(const b of bots){if(b.done)continue;const bx=b.d/route.total*prof.width;x.fillStyle=hex(b.col);x.beginPath();x.arc(bx,profY(at(route,b.d).e)-5,4,0,7);x.fill()}
   x.fillStyle='#fff';x.fillRect(px-1.5,0,3,prof.height);
   const m=map.getContext('2d');m.clearRect(0,0,map.width,map.height);m.drawImage(mapBase,0,0);
@@ -798,6 +896,12 @@ async function connectHR(){
 }
 function sendGrade(now){
   if(!BT.cp||!route)return;
+  const wc=wkCur();
+  if(wc&&set.erg){
+    const v=Math.max(0,Math.min(2000,wc.target)),key='erg'+v;
+    if(key===BT.lastG&&now-BT.lastSend<5000)return;if(now-BT.lastSend<1000)return;
+    BT.lastG=key;BT.lastSend=now;const b=new DataView(new ArrayBuffer(3));b.setUint8(0,0x05);b.setInt16(1,v,true);const cp=BT.cp;btq(()=>write(cp,b.buffer));return;
+  }
   const g=S.run?at(route,S.dist).g*set.diff/100:0,v=Math.round(Math.max(-.1,Math.min(.2,g))*10000),cw=S.draft&&S.run?27:39;
   const key=v*100+cw;
   if(key===BT.lastG&&now-BT.lastSend<5000)return;if(now-BT.lastSend<1000)return;
@@ -918,7 +1022,8 @@ function actName(){return (set.actName||'').trim()||`Rodillo 3D · ${route.name}
 function actDesc(){
   const ap=S.t?Math.round(S.work/S.t):0;
   const fx=bots.filter(b=>b.type==='fija').length,ot=bots.length-fx;
-  return `Ruta: ${route.name}\n${fmt(S.dist/1000,1)} km · ${fmt(S.up)} m de desnivel · ${ap} W de media\nRodada en Rodillo 3D${bots.length?` con ${bots.length} ciclistas virtuales`:''}.`;
+  const sg=SEG.list.filter(x=>x.done!=null).map(x=>`${x.c.name}: ${tfmt(x.done)}${x.isPB?' (mejor marca)':''}${x.rank===1?' · KOM':''}`);
+  return `Ruta: ${route.name}\n${fmt(S.dist/1000,1)} km · ${fmt(S.up)} m de desnivel · ${ap} W de media${WK.w?'\nEntreno: '+WK.w.name:''}${sg.length?'\n'+sg.join('\n'):''}\nRodada en Rodillo 3D${bots.length?` con ${bots.length} ciclistas virtuales`:''}.`;
 }
 async function uploadStrava(){
   if(S.uploaded){return}
@@ -938,10 +1043,159 @@ async function uploadStrava(){
   $('#bUp').disabled=S.uploaded;
 }
 
+/* ---------- utilidades ---------- */
+function tfmt(sec){sec=Math.max(0,Math.round(sec));const h=sec/3600|0,m=(sec/60|0)%60,ss=String(sec%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${ss}`:`${m}:${ss}`}
+function fmtD(m){return m<1000?`${fmt(Math.max(0,m))} m`:`${fmt(m/1000,1)} km`}
+function lsGet(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}}
+function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){toast('No se pudo guardar (almacenamiento lleno).')}}
+function routeKey(){return `${Math.round(route.total)}_${route.lat[0].toFixed(4)}_${route.lon[0].toFixed(4)}`}
+function crossT(d0,d1,mark,t1,dt){return t1-dt*(d1-mark)/Math.max(1e-6,d1-d0)}
+
+/* ---------- segmentos (subidas cronometradas) ---------- */
+const SEG={list:[],flash:null};
+const segKey=i=>'r3d_seg_'+routeKey()+'_'+i;
+function segReset(){SEG.flash=null;SEG.list=route?route.climbs.map((c,i)=>({c,i,start:null,splits:[],done:null,pb:lsGet(segKey(i)),bots:[]})):[]}
+function segMe(d0,d1,dt){
+  for(const s of SEG.list){const c=s.c;
+    if(s.start==null&&d0<=c.d0&&d1>c.d0){s.start=crossT(d0,d1,c.d0,S.t,dt);s.splits=[]}
+    if(s.start!=null&&s.done==null){
+      while(c.d0+(s.splits.length+1)*50<=Math.min(d1,c.d1)){const mk=c.d0+(s.splits.length+1)*50;s.splits.push(crossT(d0,d1,mk,S.t,dt)-s.start)}
+      if(d0<c.d1&&d1>=c.d1){s.done=crossT(d0,d1,c.d1,S.t,dt)-s.start;segFinish(s)}
+    }
+  }
+}
+function segBot(b,d0,d1,dt){
+  if(!SEG.list.length)return;b.seg=b.seg||{};
+  for(const s of SEG.list){const c=s.c,st=b.seg[s.i];
+    if(!st&&d0<=c.d0&&d1>c.d0)b.seg[s.i]={start:crossT(d0,d1,c.d0,S.t,dt)};
+    else if(st&&st.time==null&&d0<c.d1&&d1>=c.d1){st.time=crossT(d0,d1,c.d1,S.t,dt)-st.start;s.bots.push({n:b.n,t:st.time})}
+  }
+}
+function segRank(s){
+  const all=[{n:'Tú',t:s.done,me:1},...s.bots.map(x=>({n:x.n,t:x.t}))];
+  if(s.pb&&!s.isPB)all.push({n:'tu mejor marca',t:s.pb.t,pb:1});
+  all.sort((a,b)=>a.t-b.t);s.rank=all.findIndex(a=>a.me)+1;s.of=all.length;s.kom=all[0];
+}
+function segFinish(s){
+  s.isPB=!s.pb||s.done<s.pb.t;s.prevPB=s.pb&&s.pb.t;
+  if(s.isPB)lsSet(segKey(s.i),{t:s.done,splits:s.splits.map(v=>Math.round(v*10)/10),date:Date.now()});
+  segRank(s);SEG.flash={s,until:S.t+25};
+  toast(`${s.c.name}: ${tfmt(s.done)}${s.isPB?' · ¡mejor marca!':''}${s.rank===1?' · de momento, el más rápido':''}`,6000);
+}
+function segPanel(){
+  const el=$('#seg');let h='';
+  if(SEG.flash&&S.t<SEG.flash.until){const s=SEG.flash.s;
+    h=`<b>${esc(s.c.name)} · ${tfmt(s.done)}</b><span class="${s.isPB?'gd':''}">${s.isPB?(s.prevPB?`¡Nueva mejor marca! (antes ${tfmt(s.prevPB)})`:'Primera marca guardada'):`Tu mejor marca: ${tfmt(s.prevPB)}`}</span><span class="kom">${s.rank===1?'De momento eres el más rápido (KOM provisional)':`De momento ${s.rank}.º de ${s.of} · KOM: ${esc(s.kom.n)} ${tfmt(s.kom.t)}`}</span>`}
+  else{const cur=SEG.list.find(s=>s.start!=null&&s.done==null);
+    if(cur){const c=cur.c;let dl='';
+      if(cur.pb&&cur.pb.splits&&cur.splits.length){const k=cur.splits.length-1;if(cur.pb.splits[k]!=null){const dd=cur.splits[k]-cur.pb.splits[k];dl=`<span class="${dd<=0?'gd':'bd'}">${dd<=0?'−':'+'}${tfmt(Math.abs(dd))} respecto a tu mejor marca</span>`}}
+      h=`<b>${esc(c.name)} · ${tfmt(S.t-cur.start)}</b><span>faltan ${fmtD(c.d1-S.dist)} · ${fmt(c.avg*100,1)} % de media</span>${dl}`}
+    else{const nx=SEG.list.find(s=>s.start==null&&s.c.d0>=S.dist&&s.c.d0-S.dist<1500);
+      if(nx){const c=nx.c;h=`<b>Segmento en ${fmtD(c.d0-S.dist)}</b><span>${esc(c.name)}${c.cat?' · '+c.cat:''}: ${fmt(c.len/1000,1)} km al ${fmt(c.avg*100,1)} % (máx. ${fmt(c.max*100,0)} %)</span>${nx.pb?`<span>Tu mejor marca: ${tfmt(nx.pb.t)}</span>`:''}`}}}
+  el.innerHTML=h;el.classList.toggle('hide',!h||!S.run&&!SEG.flash);
+}
+function segSummaryHTML(){
+  const done=SEG.list.filter(s=>s.done!=null);if(!done.length)return '';
+  done.forEach(segRank);
+  return `<h3>Segmentos</h3>`+done.map(s=>`<div class="stv${s.isPB?' ok':''}" style="margin:6px 0"><b>${esc(s.c.name)}</b>${s.c.cat?' · '+s.c.cat:''} · ${fmt(s.c.len/1000,1)} km al ${fmt(s.c.avg*100,1)} % — <b>${tfmt(s.done)}</b>${s.isPB?' · mejor marca':s.prevPB?` · tu mejor: ${tfmt(s.prevPB)}`:''} · ${s.rank===1?'<b>KOM</b>':`${s.rank}.º de ${s.of} (KOM: ${esc(s.kom.n)} ${tfmt(s.kom.t)})`}</div>`).join('');
+}
+
+/* ---------- fantasma de tu mejor tiempo ---------- */
+const GH={data:null,m:null};
+const ghostKey=()=>'r3d_ghost_'+routeKey();
+function ghostLoad(){GH.data=set.ghost&&route?lsGet(ghostKey()):null;if(GH.data&&!(GH.data.d&&GH.data.d.length>2))GH.data=null}
+function ghostD(){const d=GH.data.d,t=S.t;if(t>=d.length-1)return d[d.length-1];const i=Math.floor(t),f=t-i;return d[i]+(d[i+1]-d[i])*f}
+function ghostGap(){const d=GH.data.d;if(S.dist>d[d.length-1])return null;let lo=0,hi=d.length-1;while(lo<hi){const m=(lo+hi)>>1;if(d[m]<S.dist)lo=m+1;else hi=m}
+  if(lo===0)return S.t;const f=(S.dist-d[lo-1])/Math.max(1e-6,d[lo]-d[lo-1]);return S.t-(lo-1+f)}
+function makeGhost(){
+  const m=makeRider(0xffffff),gm=new THREE.MeshLambertMaterial({color:0xffffff,transparent:true,opacity:.38,depthWrite:false});
+  m.g.traverse(o=>{if(o.isMesh)o.material=gm});
+  const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');x.fillStyle='rgba(255,255,255,.85)';x.beginPath();x.roundRect?x.roundRect(4,6,248,52,14):x.rect(4,6,248,52);x.fill();x.fillStyle='#12201a';x.font='700 30px "Barlow Condensed",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('Tu mejor tiempo',128,33);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));sp.scale.set(2.4,.6,1);sp.position.set(0,2.25,0);m.g.add(sp);
+  scene.add(m.g);return m;
+}
+
+/* ---------- entrenamientos ---------- */
+const WK={w:null,t0:0,done:false};
+const PRESETS=[
+  ['Rodaje suave Z2 · 45 min','10min 50-65%\n30min 68%\n5min 50%'],
+  ['Activación · 30 min','10min 50-70%\n4x 1min 120% / 2min 55%\n8min 60%'],
+  ['Sweet spot 3×10 · 60 min','10min 50-75%\n3x 10min 90% / 5min 55%\n5min 50%'],
+  ['Umbral 2×20 · 70 min','10min 50-75%\n2x 20min 97% / 5min 55%\n10min 50%'],
+  ['VO2máx 5×3 · 50 min','12min 50-75%\n5x 3min 115% / 3min 50%\n8min 50%'],
+  ['Personalizado','10min 55%\n']
+];
+function parseSeg(t){
+  const dm=t.match(/(\d+(?:[.,]\d+)?)\s*(h|min|m|'|seg|s|")(?![a-z])/i);if(!dm)return null;
+  const dur=parseFloat(dm[1].replace(',','.'))*({h:3600,min:60,m:60,"'":60,seg:1,s:1,'"':1}[dm[2].toLowerCase()]);
+  const rest=t.replace(dm[0],' ');
+  const w=rest.match(/(\d+)\s*w\b/i);if(w)return{dur,w:+w[1]};
+  const r=rest.match(/(\d+)\s*(?:-|a)\s*(\d+)\s*%/)||rest.match(/(\d+)\s*%/);if(!r)return null;
+  return{dur,p0:+r[1]/100,p1:(r[2]!=null?+r[2]:+r[1])/100};
+}
+function parseWorkout(txt){
+  const blocks=[];
+  for(let line of txt.split('\n')){line=line.trim();if(!line||line.startsWith('#'))continue;
+    let rep=1;const m=line.match(/^(\d+)\s*[x×]\s*(.+)$/i);if(m){rep=Math.min(30,+m[1]);line=m[2]}
+    const parts=line.split('/').map(x=>x.trim()).filter(Boolean).map(parseSeg);
+    if(!parts.length||parts.some(p=>!p||!(p.dur>0)))throw new Error(`No entiendo la línea «${line}». Pon duración y potencia, por ejemplo 5min 60%.`);
+    for(let k=0;k<rep;k++)parts.forEach(p=>blocks.push({...p}));
+  }
+  if(!blocks.length)throw new Error('El entreno está vacío.');
+  return blocks;
+}
+const bPct=b=>b.w?b.w/set.ftp:(b.p0+b.p1)/2;
+function wkTotal(bl){return bl.reduce((a,b)=>a+b.dur,0)}
+function wkTSS(bl){return bl.reduce((a,b)=>a+b.dur*bPct(b)**2,0)/36}
+function wkCur(){
+  if(!WK.w||WK.done)return null;const t=S.t-WK.t0;let acc=0;const bl=WK.w.blocks;
+  for(let i=0;i<bl.length;i++){const b=bl[i];if(t<acc+b.dur){const into=t-acc,f=b.w?b.w/set.ftp:b.p0+(b.p1-b.p0)*into/b.dur;return{i,b,into,left:acc+b.dur-t,total:wkTotal(bl)-t,target:Math.round(b.w||set.ftp*f),f}}acc+=b.dur}
+  WK.done=true;BT.lastG=null;toast('¡Entreno completado! Sigues rodando libre.',6000);return null;
+}
+const zoneCol=f=>f<.56?'#9aa5a0':f<.76?'#3d9be9':f<.91?'#46d98a':f<1.06?'#f2d046':f<1.21?'#ff9a3a':'#ff5a2b';
+let wkT=0;
+function wkPanel(P){
+  const el=$('#wk');const wc=wkCur();
+  if(!wc){el.classList.toggle('hide',!(WK.w&&WK.done&&S.run));if(WK.w&&WK.done){$('#wkName').textContent=WK.w.name;$('#wkLeft').textContent='completado';$('#wkT').textContent='–';$('#wkPct').textContent='';$('#wkB').textContent='0:00';$('#wkNext').textContent='Entreno terminado. Puedes seguir rodando.'}$('#hP').style.color='';return}
+  el.classList.remove('hide');
+  $('#wkName').textContent=WK.w.name;$('#wkLeft').textContent='quedan '+tfmt(wc.total);
+  $('#wkT').textContent=wc.target;$('#wkT').style.color=zoneCol(wc.f);$('#wkPct').textContent=`${Math.round(wc.f*100)} % FTP${set.erg&&BT.cp?' · ERG':''}`;
+  $('#wkB').textContent=tfmt(wc.left);
+  const nb=WK.w.blocks[wc.i+1];$('#wkNext').textContent=nb?`Luego: ${tfmt(nb.dur)} a ${nb.w?nb.w+' W':Math.round(set.ftp*(nb.p0+nb.p1)/2)+' W'}`:'Último bloque';
+  $('#hP').style.color=Math.abs(P-wc.target)<=Math.max(10,wc.target*.08)?'#46d98a':'';
+  const now=performance.now();if(now-wkT<400)return;wkT=now;
+  const c=$('#wkc');if(c.width!==Math.round(c.clientWidth*2)){c.width=Math.round(c.clientWidth*2);c.height=Math.round(c.clientHeight*2)}
+  const x=c.getContext('2d'),W=c.width,H=c.height,bl=WK.w.blocks,T=wkTotal(bl),mx=Math.max(1.3,...bl.map(b=>b.w?b.w/set.ftp:Math.max(b.p0,b.p1)));
+  x.clearRect(0,0,W,H);let acc=0;
+  for(const b of bl){const x0=acc/T*W,x1=(acc+b.dur)/T*W,a0=b.w?b.w/set.ftp:b.p0,a1=b.w?b.w/set.ftp:b.p1;x.fillStyle=zoneCol((a0+a1)/2);x.beginPath();x.moveTo(x0,H);x.lineTo(x0,H-a0/mx*H);x.lineTo(x1,H-a1/mx*H);x.lineTo(x1,H);x.closePath();x.fill();acc+=b.dur}
+  const px=(S.t-WK.t0)/T*W;x.fillStyle='rgba(0,0,0,.4)';x.fillRect(0,0,px,H);x.fillStyle='#fff';x.fillRect(px-2,0,4,H);
+}
+function wkSummary(){
+  try{const bl=parseWorkout($('#wTxt').value);$('#wErr').classList.add('hide');$('#wSum').classList.remove('hide');$('#wSum').textContent=`${bl.length} bloques · ${tfmt(wkTotal(bl))} · TSS ≈ ${Math.round(wkTSS(bl))} · máx. ${Math.round(Math.max(...bl.map(b=>b.w||set.ftp*Math.max(b.p0,b.p1))))} W`;return bl}
+  catch(e){$('#wSum').classList.add('hide');const er=$('#wErr');er.textContent=e.message;er.classList.remove('hide');return null}
+}
+$('#wPre').innerHTML=PRESETS.map((p,i)=>`<option value="${i}">${p[0]}</option>`).join('');
+$('#wPre').onchange=()=>{$('#wTxt').value=PRESETS[+$('#wPre').value][1];wkSummary()};
+$('#wTxt').oninput=wkSummary;
+$('#wFtp').oninput=()=>{const v=+$('#wFtp').value;if(v>=80&&v<=500){set.ftp=v;wkSummary()}};
+$('#bWk').onclick=()=>{$('#wFtp').value=set.ftp;$('#wErg').checked=set.erg;if(!$('#wTxt').value)$('#wTxt').value=PRESETS[+$('#wPre').value][1];wkSummary();$('#ovWk').classList.remove('hide')};
+$('#wClose').onclick=()=>$('#ovWk').classList.add('hide');
+$('#wStop').onclick=()=>{WK.w=null;WK.done=false;BT.lastG=null;$('#ovWk').classList.add('hide');$('#wk').classList.add('hide');$('#hP').style.color='';toast('Entreno quitado.')};
+$('#wGo').onclick=()=>{
+  const bl=wkSummary();if(!bl)return;
+  if(!route){toast('Primero carga una ruta (o la de ejemplo) para rodar el entreno.',6000);return}
+  set.erg=$('#wErg').checked;saveSet();
+  const i=+$('#wPre').value,name=PRESETS[i][1]===$('#wTxt').value?PRESETS[i][0]:'Entreno personalizado';
+  WK.w={name,blocks:bl};WK.t0=S.t;WK.done=false;BT.lastG=null;
+  $('#ovWk').classList.add('hide');$('#ovEnd').classList.add('hide');
+  if(!S.run)start();
+  toast(set.erg&&BT.cp?'Entreno en marcha · modo ERG: el rodillo pondrá la potencia.':'Entreno en marcha.');
+};
+
 /* ---------- flujo ---------- */
 function resetRide(){
   Object.assign(S,{dist:0,v:0,run:false,t:0,up:0,lastE:null,work:0,rec:[],lastRec:0,done:false,draft:false,uploaded:false});
-  camInit=false;$('#bGo').textContent='Empezar';$('#bUp').disabled=false;$('#eStrava').classList.add('hide');makeBots();
+  S.gs=[];camInit=false;$('#bGo').textContent='Empezar';$('#bUp').disabled=false;$('#eStrava').classList.add('hide');makeBots();segReset();ghostLoad();if(WK.w){WK.t0=0;WK.done=false}
 }
 function loadRoute(obj){
   try{
@@ -951,7 +1205,8 @@ function loadRoute(obj){
       try{
         route=r;if(MODE2D)prep2D(r);else buildWorld(r);resetRide();me.g.visible=true;drawBases();drawList();
         $('#rName').textContent=r.name;$('#rKm').textContent=fmt(r.total/1000,1);$('#rUp').textContent=fmt(r.up);$('#rMax').textContent=fmt(r.gmax*100,1);
-        $('#rNote').textContent=r.noEle?'Esta ruta no trae altitud, así que será llana. Expórtala con elevación (Strava y Komoot la incluyen).':'Altimetría suavizada para quitar el ruido del GPS.';
+        const extra=[];if(r.climbs.length)extra.push(`${r.climbs.length===1?'1 subida cronometrada':r.climbs.length+' subidas cronometradas'} (segmentos)`);if(GH.data)extra.push(`tu mejor tiempo en esta ruta: ${tfmt(GH.data.t)}`);
+        $('#rNote').textContent=(r.noEle?'Esta ruta no trae altitud, así que será llana. Expórtala con elevación (Strava y Komoot la incluyen).':'Altimetría suavizada para quitar el ruido del GPS.')+(extra.length?' · '+extra.join(' · '):'');
         $('#rInfo').classList.remove('hide');$('#ovStart').classList.remove('hide');loadErr('');
       }catch(e){console.error(e);loadErr('Error al crear el mundo 3D: '+e.message)}
     },30);
@@ -971,6 +1226,9 @@ function finish(complete){
   $('#bResume').classList.toggle('hide',complete);
   const t=Math.floor(S.t),items=[['Distancia',fmt(S.dist/1000,1)+' km'],['Tiempo',`${t/3600|0}:${String((t/60|0)%60).padStart(2,'0')}:${String(t%60).padStart(2,'0')}`],['Desnivel +',fmt(S.up)+' m'],['Velocidad media',fmt(S.t?S.dist/S.t*3.6:0,1)+' km/h'],['Potencia media',fmt(S.t?S.work/S.t:0)+' W'],['Trabajo',fmt(S.work/1000)+' kJ']];
   $('#eStats').innerHTML=items.map(([a,b])=>`<div><small>${a}</small><span class="num">${b}</span></div>`).join('');
+  let ghostMsg='';
+  if(complete){if(!GH.data||S.t<GH.data.t){ghostMsg=GH.data?`¡Nuevo mejor tiempo en esta ruta! Antes: ${tfmt(GH.data.t)}`:'Tiempo guardado: la próxima vez correrás contra tu fantasma.';lsSet(ghostKey(),{t:S.t,d:S.gs,date:Date.now()})}else ghostMsg=`Tu mejor tiempo en esta ruta sigue siendo ${tfmt(GH.data.t)} (+${tfmt(S.t-GH.data.t)}).`}
+  $('#eSeg').innerHTML=segSummaryHTML()+(ghostMsg?`<p class="note">${esc(ghostMsg)}</p>`:'')+(WK.w?`<p class="note">Entreno: ${esc(WK.w.name)}${WK.done?' (completado)':''}</p>`:'');
   if(!S.uploaded)$('#eStrava').classList.add('hide');
   $('#bUp').disabled=S.uploaded;
   $('#ovEnd').classList.remove('hide');
@@ -997,14 +1255,14 @@ const drop=$('#drop');
 addEventListener('drop',e=>{const f=e.dataTransfer&&e.dataTransfer.files[0];if(f)readFile(f)});
 $('#bSet').onclick=()=>{
   $('#sRider').value=set.rider;$('#sBike').value=set.bike;$('#sDiff').value=set.diff;$('#sDiffV').textContent=set.diff+' %';$('#sLane').value=String(set.lane);
-  $('#sQual').value=String(set.quality);$('#sView').value=set.view;$('#gpuInfo').textContent=`Gráfica: ${GPU||'sin 3D'}${SOFT?' (sin tarjeta gráfica)':''} · vista ${MODE2D?'ligera':'3D'} · ${Math.round(fpsNow)} fps · calidad ${QN[Q.lv]}`;$('#sFixed').value=set.fixed;$('#sOthers').value=set.others;$('#sAuto').checked=set.autoUp;$('#sName').value=set.actName;$('#ovSet').classList.remove('hide');
+  $('#sQual').value=String(set.quality);$('#sView').value=set.view;$('#gpuInfo').textContent=`Gráfica: ${GPU||'sin 3D'}${SOFT?' (sin tarjeta gráfica)':''} · vista ${MODE2D?'ligera':'3D'} · ${Math.round(fpsNow)} fps · calidad ${QN[Q.lv]}`;$('#sFixed').value=set.fixed;$('#sOthers').value=set.others;$('#sAuto').checked=set.autoUp;$('#sGhost').checked=set.ghost;$('#sName').value=set.actName;$('#ovSet').classList.remove('hide');
 };
 $('#sDiff').oninput=e=>$('#sDiffV').textContent=e.target.value+' %';
 $('#bSetOk').onclick=()=>{
   const rv=+$('#sRider').value,bv=+$('#sBike').value;if(rv>=30&&rv<=150)set.rider=rv;if(bv>=5&&bv<=25)set.bike=bv;
   set.diff=+$('#sDiff').value;set.lane=+$('#sLane').value;
   const ws=parseWatts($('#sFixed').value);set.fixed=ws.join(', ');set.others=Math.max(0,Math.min(10,Math.round(+$('#sOthers').value||0)));
-  const nv=$('#sView').value;if(nv!==set.view){set.view=nv;toast('El cambio de vista se aplica al recargar la página (Cmd+R).',6000)}set.autoUp=$('#sAuto').checked;set.quality=$('#sQual').value;if(set.quality!=='auto')setQuality(+set.quality);set.actName=$('#sName').value.trim().slice(0,120);
+  const nv=$('#sView').value;if(nv!==set.view){set.view=nv;toast('El cambio de vista se aplica al recargar la página (Cmd+R).',6000)}set.autoUp=$('#sAuto').checked;const ng=$('#sGhost').checked;if(ng!==set.ghost){set.ghost=ng;if(S.t===0)ghostLoad()}set.quality=$('#sQual').value;if(set.quality!=='auto')setQuality(+set.quality);set.actName=$('#sName').value.trim().slice(0,120);
   saveSet();BT.lastG=null;$('#ovSet').classList.add('hide');
   if(route&&S.t===0){makeBots();drawList()}else if(route)toast('Los cambios de ciclistas se aplicarán la próxima vez que empieces la ruta.');
 };
@@ -1021,9 +1279,11 @@ stravaStatus();if(DIRECT)sdCallback();
 /* ---------- vista ligera: carretera pseudo-3D dibujada con el procesador ---------- */
 const c2=MODE2D?document.createElement('canvas'):null,g2=c2?c2.getContext('2d',{alpha:false}):null;
 if(c2){c2.style.cssText='width:100%;height:100%;display:block';view.appendChild(c2)}
-let hills2=null,trees2=null,skyG=null;const proj2=[],map2=[];
+let hills2=null,trees2=null,skyG=null,clouds2=[];const proj2=[],map2=[];
 function size2D(){if(!c2)return;const k=Math.min(1,Q.pr);c2.width=Math.max(1,Math.round(innerWidth*k));c2.height=Math.max(1,Math.round(innerHeight*k));skyG=null}
 function prep2D(r){
+  props2=genProps(r,null);
+  {const cr=rng(11);clouds2=Array.from({length:12},()=>({a:cr()*Math.PI*2,y:.05+cr()*.22,w:.08+cr()*.12}))}
   const rnd=rng(99);trees2=new Array(r.n);
   for(let i=0;i<r.n;i++)if(rnd()<.5)trees2[i]={side:rnd()<.5?-1:1,off:7.5+Math.pow(rnd(),1.5)*70,h:5+rnd()*6,k:rnd()};
   hills2=[0,1].map(L=>{const a=new Float32Array(720),R0=L?9:5;for(let j=0;j<720;j++){const t=j/720*Math.PI*2;a[j]=fbm(Math.cos(t)*R0+L*20,Math.sin(t)*R0+3)}return a});
@@ -1047,6 +1307,12 @@ function cyc2(x,X,Y,u,col,crank,label){
   if(label){const fs=Math.max(11,Math.min(18,.3*u));x.font=`700 ${fs}px "Barlow Condensed",Barlow,sans-serif`;const tw=x.measureText(label).width;
     x.fillStyle='rgba(14,22,18,.82)';x.fillRect(X-tw/2-6,Y-1.85*u-fs-4,tw+12,fs+6);x.fillStyle='#fff';x.textAlign='center';x.textBaseline='bottom';x.fillText(label,X,Y-1.85*u);x.textAlign='start'}
 }
+function house2(x,X,Y,s,o){const w=o.w*s,h=o.h*s;if(w<2)return;const c='#'+o.col.toString(16).padStart(6,'0');
+  x.fillStyle=c;x.fillRect(X-w/2,Y-h,w,h);x.fillStyle='#b5523b';x.beginPath();x.moveTo(X-w*.58,Y-h);x.lineTo(X+w*.58,Y-h);x.lineTo(X,Y-h-w*.35);x.closePath();x.fill();
+  if(w>14){x.fillStyle='#5a6b7a';const ww=w*.14;x.fillRect(X-w*.3,Y-h*.62,ww,ww);x.fillRect(X+w*.16,Y-h*.62,ww,ww);x.fillStyle='#6b4a32';x.fillRect(X-ww*.5,Y-h*.45,ww,h*.45)}}
+function km2(x,X,Y,s,o){const h=1.1*s;if(h<3)return;x.fillStyle='#fff';x.fillRect(X-.08*s,Y-h,.16*s,h);if(s>10){const bw=1.4*s,bh=.6*s;x.fillStyle='#fff';x.fillRect(X-bw/2,Y-h-bh,bw,bh);x.fillStyle='#c21f3a';x.fillRect(X-bw/2,Y-h-bh,bw,bh*.25);x.fillStyle='#12201a';x.font=`800 ${Math.max(9,bh*.6)|0}px "Barlow Condensed",sans-serif`;x.textAlign='center';x.textBaseline='middle';x.fillText('km '+o.n,X,Y-h-bh*.42);x.textAlign='start';x.textBaseline='alphabetic'}}
+function arch2(x,X,Y,s,o){const pw=.35*s,hh=6*s;if(hh<4)return;x.fillStyle='#222';x.fillRect(X-5.2*s-pw/2,Y-hh,pw,hh);x.fillRect(X+5.2*s-pw/2,Y-hh,pw,hh);
+  const bw=10.8*s,bh=2*s;x.fillStyle='#c21f3a';x.fillRect(X-bw/2,Y-6.4*s,bw,bh);if(bh>8){x.fillStyle='#fff';let fs=bh*.6;x.font=`800 ${fs|0}px "Barlow Condensed",sans-serif`;while(x.measureText(o.txt).width>bw*.94&&fs>6){fs-=1;x.font=`800 ${fs|0}px "Barlow Condensed",sans-serif`}x.textAlign='center';x.textBaseline='middle';x.fillText(o.txt,X,Y-5.4*s);x.textAlign='start';x.textBaseline='alphabetic'}}
 function draw2D(dt){
   if(!c2)return;
   const W=c2.width,H=c2.height,x=g2,hor=H*.4;
@@ -1063,6 +1329,9 @@ function draw2D(dt){
   const rx=-hz,rz=hx,camX=cp.x+rx*set.lane*.45,camZ=cp.z+rz*set.lane*.45;
   const ty=Math.max(cp.e,at(route,S.dist).e)+2.5;S.cy2=S.cy2==null?ty:S.cy2+(ty-S.cy2)*(1-Math.exp(-dt*6));const camY=S.cy2;
   const yaw=Math.atan2(hx,-hz);
+  x.fillStyle='rgba(255,255,255,.85)';
+  for(const c of clouds2){let da=((c.a-yaw)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI;if(Math.abs(da)>.9)continue;const cx=W/2+da/1.3*W,cy=hor*c.y*2.2,cw=W*c.w;
+    for(let k=0;k<5;k++){x.beginPath();x.ellipse(cx+(k-2)*cw*.28,cy+Math.sin(k*1.7)*cw*.05,cw*.32,cw*.13,0,0,7);x.fill()}}
   for(const L of[0,1]){const a=hills2[L],amp=H*(L?.09:.15);x.fillStyle=L?'#83a56c':'#a6bcb0';x.beginPath();x.moveTo(0,hor+1);
     for(let sx=0;sx<=W+1;sx+=W/120){let j=Math.round(((yaw+(sx/W-.5)*1.3)/(Math.PI*2))*720)%720;if(j<0)j+=720;x.lineTo(sx,hor+1-Math.max(0,a[j]-.25)*amp*1.6)}
     x.lineTo(W,hor+1);x.closePath();x.fill()}
@@ -1074,8 +1343,8 @@ function draw2D(dt){
     if(fw<.4){prev=null;continue}
     const lat=dx*rx+dz*rz,s=f/fw,sx=W/2+lat*s,sy=hor-(route.e[i]-camY)*s,p={i,fw,s,sx,sy,clip:maxy};
     if(prev&&sy<maxy){
-      const y2=Math.min(prev.sy,maxy)+1,alt=((i*st/10)|0)%2;
-      x.fillStyle=GR[alt];x.fillRect(0,sy,W,y2-sy+1);
+      const yb=Math.min(prev.sy,maxy),y2=yb+1,alt=((i*st/10)|0)%2;
+      x.fillStyle=GR[alt];x.fillRect(0,sy,W,Math.max(.5,yb-sy+.5));
       quad(x,prev.sx,y2,prev.s*4.2,sx,sy,s*4.2,RB[alt]);
       quad(x,prev.sx,y2,prev.s*3.6,sx,sy,s*3.6,RD[alt]);
       quad(x,prev.sx-prev.s*3.25,y2,prev.s*.07,sx-s*3.25,sy,s*.07,'#e9e9e2');
@@ -1089,9 +1358,13 @@ function draw2D(dt){
   for(const p of proj2){const t=trees2[p.i];if(t&&p.fw>3&&p.fw<Q.far*.35&&p.sy<=p.clip+2)spr.push({fw:p.fw,k:0,x:p.sx+t.side*t.off*p.s,y:p.sy,s:p.s,t})}
   const pr=(d,lane)=>{const fi=d/st,i=Math.floor(fi),a=map2[i-i0],b=map2[i+1-i0];if(!a||!b)return null;const t=fi-i,s=a.s+(b.s-a.s)*t;return{x:a.sx+(b.sx-a.sx)*t+lane*s,y:a.sy+(b.sy-a.sy)*t,s,fw:a.fw+(b.fw-a.fw)*t,clip:a.clip}};
   for(const b of bots){if(b.done||Math.abs(b.d-S.dist)>Q.bots)continue;const q=pr(b.d,b.lane);if(q&&q.fw>1&&q.y<=q.clip+2)spr.push({fw:q.fw,k:1,x:q.x,y:q.y,s:q.s,col:hex(b.col),cr:b.crank,lab:Q.labels&&q.fw<70?`${b.n} · ${Math.round(b.P)} W`:''})}
+  const pmax=S.dist+Math.min(Q.far*.35,700);
+  for(const o of props2){if(o.d<S.dist-12)continue;if(o.d>pmax)break;if(o.k==='rock')continue;const q=pr(o.d,o.lat||0);if(!q||q.fw<1.5||q.y>q.clip+2)continue;spr.push({fw:q.fw,k:o.k==='house'?2:o.k==='km'?3:4,x:q.x,y:q.y,s:q.s,o})}
+  if(GH.data){const gd=ghostD();if(Math.abs(gd-S.dist)<Q.bots){const q=pr(gd,set.lane-1.1);if(q&&q.fw>1&&q.y<=q.clip+2)spr.push({fw:q.fw,k:1,x:q.x,y:q.y,s:q.s,col:'#ffffff',cr:S.crank+1,lab:q.fw<70?'Tu mejor tiempo':'',ghost:1})}}
   const me2=pr(S.dist,set.lane);if(me2)spr.push({fw:me2.fw,k:1,x:me2.x,y:me2.y,s:me2.s,col:'#ff5a2b',cr:S.crank,lab:''});
   spr.sort((a,b)=>b.fw-a.fw);
-  for(const o of spr){if(o.k===0)tree2(x,o.x,o.y,o.s,o.t);else cyc2(x,o.x,o.y,o.s,o.col,o.cr,o.lab)}
+  for(const o of spr){if(o.k===0)tree2(x,o.x,o.y,o.s,o.t);else if(o.k===2)house2(x,o.x,o.y,o.s,o.o);else if(o.k===3)km2(x,o.x,o.y,o.s,o.o);else if(o.k===4)arch2(x,o.x,o.y,o.s,o.o);
+    else{if(o.ghost)x.globalAlpha=.45;cyc2(x,o.x,o.y,o.s,o.col,o.cr,o.lab);x.globalAlpha=1}}
 }
 
 /* ---------- calidad automática ---------- */
@@ -1114,9 +1387,8 @@ function fpsTick(now){
     else if(fpsNow>55){if(!goodSince)goodSince=now;else if(now-goodSince>20000&&Q.lv<3){setQuality(Q.lv+1);goodSince=now}}
     else goodSince=now;
   }
-  if(isLocal&&now-diagT>10000){diagT=now;fetch('/diag',{method:'POST',headers:{'Content-Type':'application/json','X-Rodillo':'1'},body:JSON.stringify({t:location.search,gpu:GPU,soft:SOFT,fps:Math.round(fpsNow),q:Q.lv,w:innerWidth,h:innerHeight,dpr:devicePixelRatio,bots:bots.filter(b=>b.m.g.visible).length,route:route?Math.round(route.total):0,run:S.run})}).catch(()=>{})}
 }
-function cullTrees(){for(const t of treeSegs){const v=Math.hypot(t.x-cam.position.x,t.z-cam.position.z)<Q.far+t.r;t.ms[0].visible=t.ms[1].visible=v}}
+function cullTrees(){for(const t of treeSegs){const v=Math.hypot(t.x-cam.position.x,t.z-cam.position.z)<(t.near||Q.far)+t.r;for(const m of t.ms)m.visible=v}}
 
 /* ---------- bucle ---------- */
 cam.position.set(0,60,120);cam.lookAt(0,0,0);
@@ -1133,7 +1405,7 @@ function frame(now){
   if(now-labT>1000){labT=now;bots.forEach(b=>{if(b.m.g.visible&&b.lab.visible)drawLabel(b)})}
   if(renderer)renderer.render(scene,cam);
 }
-window.__rodillo={S,set,ST,get route(){return route},get bots(){return bots},loadRoute,demoGPX,start,physics,updateScene,tcx,at,finish,uploadStrava,stravaStatus};
+window.__rodillo={props:()=>props2,S,set,ST,get route(){return route},get bots(){return bots},loadRoute,demoGPX,start,physics,updateScene,tcx,at,finish,uploadStrava,stravaStatus};
 requestAnimationFrame(frame);
 }
 </script>
