@@ -969,10 +969,14 @@ function drawList(){
 const BT={cp:null,q:Promise.resolve(),lastG:null,lastSend:0,lastRev:null,lastTime:null};
 const btq=fn=>BT.q=BT.q.then(fn).catch(e=>console.warn('BT',e));
 const write=(ch,buf)=>ch.writeValueWithResponse?ch.writeValueWithResponse(buf):ch.writeValue(buf);
+const U16=n=>`0000${n.toString(16).padStart(4,'0')}-0000-1000-8000-00805f9b34fb`;
+let btStep='';
+async function st(name,p){btStep=name;return await p}
+async function gattConnect(dev){let last;for(let k=0;k<3;k++){try{btStep='conectar';return await dev.gatt.connect()}catch(e){last=e;await new Promise(r=>setTimeout(r,900))}}throw last}
 function btError(e){
-  if(e&&e.name==='NotFoundError')return;
+  if(e&&e.name==='NotFoundError'&&btStep==='elegir')return;
   if(e&&(e.name==='SecurityError'||e.name==='NotAllowedError'))toast('Aquí no se permite Bluetooth. Abre el simulador en Google Chrome con rodillo3d.py (o el archivo Rodillo3D.html).',8000);
-  else toast('No se pudo conectar: '+(e&&e.message||e),6000);
+  else toast('No se pudo conectar ('+(btStep||'?')+'): '+[e&&e.name,e&&e.message,e&&e.code].filter(x=>x!=null&&x!=='').join(' · ')+(btStep==='conectar'?'. ¿Está abierta la app de Zwift en algún aparato? Ciérrala y prueba otra vez.':''),12000);
 }
 function noBT(){if(navigator.bluetooth)return false;toast('Este navegador no tiene Bluetooth web. En el iPad usa Bluefy; en el ordenador, Google Chrome o Microsoft Edge (Safari no lo admite).',8000);return true}
 function onBike(dv){
@@ -997,19 +1001,19 @@ function onHR(dv){const f=dv.getUint8(0);S.hIn=(f&1)?dv.getUint16(1,true):dv.get
 async function connectTrainer(){
   if(noBT())return;
   try{
-    const dev=await navigator.bluetooth.requestDevice({filters:[{services:[0x1826]},{services:[0x1818]}],optionalServices:[0x1826,0x1818,0x180d]});
+    const dev=await st('elegir',navigator.bluetooth.requestDevice({filters:[{services:[U16(0x1826)]},{services:[U16(0x1818)]}],optionalServices:[U16(0x1826),U16(0x1818),U16(0x180d)]}));
     toast('Conectando con '+(dev.name||'el rodillo')+'…');
-    const srv=await dev.gatt.connect();
-    let ftms=null;try{ftms=await srv.getPrimaryService(0x1826)}catch(e){}
+    const srv=await gattConnect(dev);
+    let ftms=null;try{ftms=await st('servicio FTMS',srv.getPrimaryService(U16(0x1826)))}catch(e){}
     if(ftms){
-      const d=await ftms.getCharacteristic(0x2AD2);d.addEventListener('characteristicvaluechanged',e=>onBike(e.target.value));await d.startNotifications();
-      try{const cp=await ftms.getCharacteristic(0x2AD9);cp.addEventListener('characteristicvaluechanged',()=>{});await cp.startNotifications();
+      const d=await st('datos del rodillo',ftms.getCharacteristic(U16(0x2AD2)));d.addEventListener('characteristicvaluechanged',e=>onBike(e.target.value));await st('avisos del rodillo',d.startNotifications());
+      try{const cp=await ftms.getCharacteristic(U16(0x2AD9));cp.addEventListener('characteristicvaluechanged',()=>{});await cp.startNotifications();
         await write(cp,new Uint8Array([0x00]));await write(cp,new Uint8Array([0x07]));BT.cp=cp;BT.lastG=null}
       catch(e){BT.cp=null;toast('El rodillo envía datos, pero no deja controlar la resistencia.',6000)}
     }else{
-      const s=await srv.getPrimaryService(0x1818),c=await s.getCharacteristic(0x2A63);c.addEventListener('characteristicvaluechanged',e=>onPow(e.target.value));await c.startNotifications();
+      const s=await st('servicio de potencia',srv.getPrimaryService(U16(0x1818))),c=await st('potencia',s.getCharacteristic(U16(0x2A63)));c.addEventListener('characteristicvaluechanged',e=>onPow(e.target.value));await c.startNotifications();
     }
-    try{const h=await srv.getPrimaryService(0x180d),c=await h.getCharacteristic(0x2A37);c.addEventListener('characteristicvaluechanged',e=>onHR(e.target.value));await c.startNotifications()}catch(e){}
+    try{const h=await srv.getPrimaryService(U16(0x180d)),c=await h.getCharacteristic(U16(0x2A37));c.addEventListener('characteristicvaluechanged',e=>onHR(e.target.value));await c.startNotifications()}catch(e){}
     dev.addEventListener('gattserverdisconnected',()=>{BT.cp=null;S.src='teclado';S.sim=0;$('#bTrainer').textContent='Conectar rodillo';$('#bTrainer2').textContent='Conectar rodillo';toast('Rodillo desconectado. Paso a potencia de teclado (↑ para subir).',7000)});
     S.src='rodillo';$('#bTrainer').textContent='✓ '+(dev.name||'Rodillo');$('#bTrainer2').textContent='✓ '+(dev.name||'Rodillo');
     toast(BT.cp?'Rodillo conectado: la resistencia seguirá la pendiente.':'Medidor de potencia conectado.');
@@ -1018,8 +1022,8 @@ async function connectTrainer(){
 async function connectHR(){
   if(noBT())return;
   try{
-    const dev=await navigator.bluetooth.requestDevice({filters:[{services:['heart_rate']}]});
-    const srv=await dev.gatt.connect(),s=await srv.getPrimaryService('heart_rate'),c=await s.getCharacteristic('heart_rate_measurement');
+    const dev=await st('elegir',navigator.bluetooth.requestDevice({filters:[{services:[U16(0x180d)]}]}));
+    const srv=await gattConnect(dev),s=await st('servicio de pulso',srv.getPrimaryService(U16(0x180d))),c=await st('pulso',s.getCharacteristic(U16(0x2A37)));
     c.addEventListener('characteristicvaluechanged',e=>onHR(e.target.value));await c.startNotifications();
     $('#bHr').textContent='✓ '+(dev.name||'Pulsómetro');$('#bHr2').textContent='✓ '+(dev.name||'Pulsómetro');toast('Pulsómetro conectado.');
   }catch(e){btError(e)}
@@ -1040,22 +1044,24 @@ function clickMsg(dv,st){
   if(up&&!st.up)clickShift(1);if(dn&&!st.dn)clickShift(-1);st.up=up;st.dn=dn;
 }
 function clickShift(d){if(!set.vshift){toast('Activa los cambios virtuales en Ajustes para usar el Zwift Click.');return}shift(d);if(typeof gearPanel==='function')gearPanel()}
-async function clickLink(dev,st){
-  const srv=await dev.gatt.connect();let ch={};
-  for(const sv of await srv.getPrimaryServices()){try{for(const c of await sv.getCharacteristics())ch[c.uuid]=c}catch(e){}}
-  const w=ch[ZU(3)];if(!w)throw new Error('este mando no parece un Zwift Click');
-  for(const n of [2,4]){const c=ch[ZU(n)];if(c){c.addEventListener('characteristicvaluechanged',e=>clickMsg(e.target.value,st));await c.startNotifications()}}
-  const ride=new TextEncoder().encode('RideOn');
+async function clickLink(dev,cs){
+  const srv=await gattConnect(dev);let sv=null;
+  for(const u of [ZU(1),U16(0xfc82)]){try{btStep='servicio del mando';sv=await srv.getPrimaryService(u);break}catch(e){}}
+  if(!sv)throw new Error('no encuentro el servicio del Zwift Click');
+  const w=await st('canal de escritura',sv.getCharacteristic(ZU(3)));
+  for(const n of [2,4]){try{const c=await sv.getCharacteristic(ZU(n));c.addEventListener('characteristicvaluechanged',e=>clickMsg(e.target.value,cs));await st('avisos del mando',c.startNotifications())}catch(e){if(n===2)throw e}}
+  const ride=new TextEncoder().encode('RideOn');btStep='saludo RideOn';
   if(w.writeValueWithoutResponse)await w.writeValueWithoutResponse(ride);else await w.writeValue(ride);
 }
 async function connectClick(){
   if(noBT())return;
   try{
-    const dev=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'Zwift'},{manufacturerData:[{companyIdentifier:0x094A}]}],optionalServices:[ZU(1),0xfc82,'battery_service','device_information']});
+    let dev;try{dev=await st('elegir',navigator.bluetooth.requestDevice({filters:[{namePrefix:'Zwift'}],optionalServices:[ZU(1),U16(0xfc82),U16(0x180f),U16(0x180a)]}))}
+    catch(e){if(e&&e.name==='TypeError')dev=await st('elegir',navigator.bluetooth.requestDevice({filters:[{namePrefix:'Zwift'}],optionalServices:[ZU(1),U16(0xfc82),U16(0x180f),U16(0x180a)]}));else throw e}
     if(CLK.devs.includes(dev)){toast('Ese mando ya está conectado.');return}
-    const st={up:false,dn:false};await clickLink(dev,st);CLK.devs.push(dev);
+    const cs={up:false,dn:false};await clickLink(dev,cs);CLK.devs.push(dev);
     dev.addEventListener('gattserverdisconnected',()=>{toast('El Zwift Click se ha dormido o desconectado. Pulsa un botón del mando para reconectar.',5000);
-      const retry=async k=>{try{await clickLink(dev,st);toast('Zwift Click reconectado.')}catch(e){if(k<40)setTimeout(()=>retry(k+1),3000)}};setTimeout(()=>retry(0),1500)});
+      const retry=async k=>{try{await clickLink(dev,cs);toast('Zwift Click reconectado.')}catch(e){if(k<40)setTimeout(()=>retry(k+1),3000)}};setTimeout(()=>retry(0),1500)});
     const t='✓ Click'+(CLK.devs.length>1?' ×'+CLK.devs.length:'');$('#bClick').textContent=t;$('#bClick2').textContent=t;
     toast('Zwift Click conectado: «+» sube de marcha y «−» baja. Si tienes dos mandos, pulsa otra vez el botón para conectar el segundo.',7000);
   }catch(e){btError(e)}
