@@ -1877,7 +1877,7 @@ async function estimateFTP(prog){
   if(!(ST.scope||'').includes('activity:read')){const e=new Error('falta permiso');e.reauth=1;throw e}
   if(!(await dbAll('ext').catch(()=>[])).length){prog('Importando tus salidas de Strava…');await importStrava()}
   const since=Date.now()-120*864e5,ext=(await dbAll('ext')).filter(e=>e.src==='power'&&e.time>=1200&&e.date>=since);
-  const cand=[...ext].sort((a,b)=>(b.np||0)-(a.np||0)).slice(0,10);for(const e of [...ext].sort((a,b)=>b.date-a.date).slice(0,4))if(!cand.includes(e))cand.push(e);
+  const cand=[...ext].sort((a,b)=>(b.np||0)-(a.np||0)).slice(0,22);for(const e of [...ext].sort((a,b)=>b.date-a.date).slice(0,6))if(!cand.includes(e))cand.push(e);
   let b20={v:0},b60={v:0},b5={v:0},k=0;
   for(const e of cand){k++;prog(`Analizando salida ${k} de ${cand.length}…`);
     try{const w=await stStreams(e.id);if(!w)continue;const a20=bestAvg(w,1200),a60=bestAvg(w,3600),a5=bestAvg(w,300);
