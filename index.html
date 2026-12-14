@@ -2869,7 +2869,7 @@ function finish(complete){
 $('#file').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(f)readFile(f);e.target.value=''});
 $('#bDemo').onclick=()=>{loadErr('');ROAM.on=false;const d=demoGPX();d.demo=1;loadRoute(d)};
 $('#bRoam').onclick=()=>roamStart();
-/* ---------- creador de rutas: puntos en el mapa, la ruta sigue las carreteras (OSRM de OpenStreetMap, perfil bici) ---------- */
+/* ---------- creador de rutas: puntos en el mapa, la ruta sigue las carreteras (Valhalla de FOSSGIS, perfil bici de carretera; reserva OSRM) ---------- */
 const MK={map:null,wps:[],legs:[],line:null,marks:[],ele:[],pts:[],busy:false};
 function loadLeaflet(){return new Promise((ok,ko)=>{if(window.L)return ok();const c=document.createElement('link');c.rel='stylesheet';c.href='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css';document.head.appendChild(c);
   const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';sc.onload=()=>ok();sc.onerror=()=>ko(new Error('No se pudo cargar el mapa'));document.head.appendChild(sc)})}
@@ -2885,7 +2885,12 @@ async function mkOpen(){
   }
   setTimeout(()=>MK.map.invalidateSize(),60);
 }
+function dec6(str){let i=0,lat=0,lon=0;const out=[];while(i<str.length){for(const k of[0,1]){let sh=0,r=0,b;do{b=str.charCodeAt(i++)-63;r|=(b&31)<<sh;sh+=5}while(b>=32);const d=r&1?~(r>>1):r>>1;if(k)lon+=d;else lat+=d}out.push([lat/1e6,lon/1e6])}return out}
 async function mkLeg(a,b){
+  // 1º Valhalla (FOSSGIS), perfil bici de carretera que prefiere carreteras; si falla, OSRM bici
+  try{const q={locations:[{lat:a[0],lon:a[1]},{lat:b[0],lon:b[1]}],costing:'bicycle',costing_options:{bicycle:{bicycle_type:'Road',use_roads:.7,use_hills:.5}},directions_options:{units:'kilometers'}};
+    const res=await fetch('https://valhalla1.openstreetmap.de/route?json='+encodeURIComponent(JSON.stringify(q)));
+    if(res.ok){const js=await res.json();const lg=js.trip&&js.trip.legs&&js.trip.legs[0];if(lg&&lg.shape){const pts=dec6(lg.shape);if(pts.length>1)return pts}}}catch(e){console.warn('valhalla',e)}
   const u=`https://routing.openstreetmap.de/routed-bike/route/v1/driving/${a[1]},${a[0]};${b[1]},${b[0]}?overview=full&geometries=geojson`;
   for(let k=0;k<3;k++){try{const res=await fetch(u);if(res.ok){const js=await res.json();if(js.routes&&js.routes[0])return js.routes[0].geometry.coordinates.map(c=>[c[1],c[0]])}}catch(e){}await new Promise(r=>setTimeout(r,1500*(k+1)))}
   $('#mkMsg').textContent='No se pudo calcular el camino por carretera; ese tramo va en línea recta.';return[a,b];
