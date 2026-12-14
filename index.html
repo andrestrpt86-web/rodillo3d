@@ -204,9 +204,9 @@ code{background:#0b1410;padding:1px 5px;border-radius:5px}
     <input type="hidden" id="sBikeT">
     <label class="c"><input type="checkbox" id="sVshift"> Cambios virtuales: cambia de marcha en pantalla (botones o teclas Z / X) y el rodillo endurece o suaviza la resistencia</label>
     <label class="f">Rodillo para los cambios virtuales
-      <select id="sShiftM"><option value="cog">Con Zwift Cog (un solo piñón): el simulador fija los vatios según marcha y cadencia</option><option value="pend">Con cassette normal: solo cambia la pendiente</option></select></label>
-    <label class="f">Inercia al acelerar: <span id="sInV"></span><input type="range" id="sIn" min="1.5" max="8" step="0.5"></label>
-    <p class="note">Con Zwift Cog. Más alto = la bici «pesa» más: cuesta más arrancar y acelerar, y se mantiene mejor la velocidad. 4 s es lo normal.</p>
+      <select id="sShiftM"><option value="cog">Con Zwift Cog (un solo piñón): cada marcha cambia la resistencia del rodillo</option><option value="pend">Con cassette normal: solo cambia la pendiente</option></select></label>
+    <label class="f">Plato en el que llevas la cadena (con Zwift Cog)<select id="sRing"><option value="34">34 dientes</option><option value="36">36 dientes</option><option value="39">39 dientes</option><option value="46">46 dientes</option><option value="48">48 dientes</option><option value="50">50 dientes</option><option value="52">52 dientes</option><option value="53">53 dientes</option></select></label>
+    <p class="note">Cuéntalos o míralo en el plato: con él calculo cómo se siente cada marcha. Si todas las marchas te parecen demasiado duras, prueba a elegir un plato más grande aquí; si demasiado blandas, uno más pequeño.</p><input type="hidden" id="sIn">
     <div class="row"><button id="bCal">Calibrar el rodillo</button></div>
     <label class="f">Dureza del rodillo: <span id="sDiffV"></span><input type="range" id="sDiff" min="0" max="100" step="5"></label>
     <p class="note">Al 100 % las cuestas cuestan lo mismo que en la calle (lo más real). Al 50 %, como el ajuste por defecto de Zwift, notas la mitad. La velocidad en pantalla siempre usa la pendiente real.</p>
@@ -321,7 +321,7 @@ code{background:#0b1410;padding:1px 5px;border-radius:5px}
 const $=s=>document.querySelector(s);
 const R=6371000,D2R=Math.PI/180;
 const fmt=(v,d=0)=>v.toLocaleString('es-ES',{minimumFractionDigits:d,maximumFractionDigits:d});
-const set={rider:75,bike:8.5,diff:50,lane:1.6,cam:0,fixed:'150, 180, 210, 250',others:6,autoUp:true,actName:'',quality:'auto',view:'auto',ftp:200,erg:true,ghost:true,bikeT:'carretera',wheelT:'medio',tyreW:28,tyreQ:'serie',tyreP:0,hrmax:0,inertia:4,tod:'auto',wx:'despejado',vshift:true,shiftMode:'cog',gear:11,pace:'0',pups:true};
+const set={rider:75,bike:8.5,diff:50,lane:1.6,cam:0,fixed:'150, 180, 210, 250',others:6,autoUp:true,actName:'',quality:'auto',view:'auto',ftp:200,erg:true,ghost:true,bikeT:'carretera',wheelT:'medio',tyreW:28,tyreQ:'serie',tyreP:0,hrmax:0,ring:50,tod:'auto',wx:'despejado',vshift:true,shiftMode:'cog',gear:11,pace:'0',pups:true};
 try{Object.assign(set,JSON.parse(localStorage.getItem('rodillo3d')||'{}'))}catch(e){}
 const saveSet=()=>{try{localStorage.setItem('rodillo3d',JSON.stringify(set))}catch(e){}};
 let toastT=0;
@@ -1397,15 +1397,16 @@ function sendGrade(now){
     BT.lastG=key;BT.lastSend=now;const b=new DataView(new ArrayBuffer(3));b.setUint8(0,0x05);b.setInt16(1,v,true);const cp=BT.cp;btq(()=>write(cp,b.buffer));return;
   }
   if(set.vshift&&set.shiftMode!=='pend'&&S.run){
-    // Zwift Cog: un solo piñón, así que el simulador calcula los vatios de la marcha virtual y los pide en modo ERG
-    const c=cadence(now),pu=PU.active&&PU.until>S.t?PU.active:null,v=c<25?0:c/60*GEARS[set.gear]*2.1,th=Math.atan(at(route,S.dist).g*set.diff/100);
-    const m=set.rider+bikeKg()-(pu==='pluma'?8:0),cda=myCdA()*(S.draft?.7:1)*(pu==='aero'?.75:1);
-    // fuerza para mantener esa velocidad + la que hace falta para llegar a ella (inercia), como en una bici real
-    const Fres=m*9.81*(crrAt(S.dist)*Math.cos(th)+Math.sin(th))+.5*1.225*cda*v*v,Facc=Math.max(-Fres,Math.min(250/Math.max(v,1),(m+1.2)*(v-S.v)/(set.inertia||4)));
-    let P=(Fres+Facc)*v;P=Math.round(Math.max(20,Math.min(1500,P)));BT.vsP=P;
-    if(now-BT.lastSend<700)return;
-    if(typeof BT.lastG==='string'&&BT.lastG.startsWith('vs')&&Math.abs(+BT.lastG.slice(2)-P)<4&&now-BT.lastSend<5000)return;
-    BT.lastG='vs'+P;BT.lastSend=now;const b=new DataView(new ArrayBuffer(3));b.setUint8(0,0x05);b.setInt16(1,P,true);const cp=BT.cp;btq(()=>write(cp,b.buffer));return;
+    // Zwift Cog (un solo piñón de 14 dientes): modo simulación, sin vatios fijos. El rodillo ajusta la resistencia él solo,
+    // al instante, según la velocidad de su volante. Para que se sienta la marcha virtual se le manda la pendiente y la
+    // resistencia del aire escaladas por k = relación virtual / relación real: así, a la misma cadencia, la fuerza en los
+    // pedales es la de esa marcha en la calle. No depende de la cadencia estimada, que es lo que hacía oscilar el ERG.
+    const pu=PU.active&&PU.until>S.t?PU.active:null,k=GEARS[set.gear]/((+set.ring||50)/14),crr=Math.min(.0254,crrAt(S.dist));
+    const gr=at(route,S.dist).g*set.diff/100,gs=Math.max(-.1,Math.min(.2,k*(crr+gr)-crr));
+    const cda=myCdA()*(S.draft?.7:1)*(pu==='aero'?.75:1),cw=Math.max(0,Math.min(255,Math.round(1.225*cda*k*k*k*100)));
+    const v=Math.round(gs*10000),cr=Math.round(crr*10000),key='cog'+v+'_'+cw+'_'+cr;BT.vsP=null;
+    if(key===BT.lastG&&now-BT.lastSend<5000)return;if(now-BT.lastSend<800)return;
+    BT.lastG=key;BT.lastSend=now;const b=new DataView(new ArrayBuffer(7));b.setUint8(0,0x11);b.setInt16(1,0,true);b.setInt16(3,v,true);b.setUint8(5,cr);b.setUint8(6,cw);const cp=BT.cp;btq(()=>write(cp,b.buffer));return;
   }
   const g=S.run?at(route,S.dist).g*set.diff/100+gearOffset():0,v=Math.round(Math.max(-.1,Math.min(.2,g))*10000),pu=PU.active&&PU.until>S.t?PU.active:null,cw=Math.round(1.225*myCdA()*(S.draft&&S.run?.7:1)*(pu==='aero'?.75:1)*100),crr=Math.round(Math.min(.0254,crrAt(S.dist))*10000);
   const key=v*10000+cw*100+crr;
@@ -2172,10 +2173,10 @@ const drop=$('#drop');
 ['dragleave','drop'].forEach(t=>addEventListener(t,e=>{e.preventDefault();drop.classList.remove('on')}));
 addEventListener('drop',e=>{const f=e.dataTransfer&&e.dataTransfer.files[0];if(f)readFile(f)});
 $('#bSet').onclick=()=>{$('#ftpEst').classList.add('hide');
-  $('#sRider').value=set.rider;$('#sFtp').value=set.ftp;$('#sBikeT').value=BIKE_OLD[set.bikeT]||set.bikeT;$('#sWheelT').value=set.wheelT;$('#sHrMax').value=set.hrmax||'';$('#sTyreQ').value=set.tyreQ||'serie';bikeUI(+set.tyreW,+set.tyreP);$('#sVshift').checked=set.vshift;$('#sShiftM').value=set.shiftMode||'cog';$('#sPace').value=set.pace;$('#sPups').checked=set.pups;garNote();$('#sTod').value=set.tod||'auto';$('#sWx').value=set.wx||'despejado';$('#sDiff').value=set.diff;$('#sDiffV').textContent=set.diff+' %';$('#sIn').value=set.inertia||4;$('#sInV').textContent=fmt(set.inertia||4,1)+' s';$('#sLane').value=String(set.lane);
+  $('#sRider').value=set.rider;$('#sFtp').value=set.ftp;$('#sBikeT').value=BIKE_OLD[set.bikeT]||set.bikeT;$('#sWheelT').value=set.wheelT;$('#sHrMax').value=set.hrmax||'';$('#sTyreQ').value=set.tyreQ||'serie';bikeUI(+set.tyreW,+set.tyreP);$('#sVshift').checked=set.vshift;$('#sShiftM').value=set.shiftMode||'cog';$('#sPace').value=set.pace;$('#sPups').checked=set.pups;garNote();$('#sTod').value=set.tod||'auto';$('#sWx').value=set.wx||'despejado';$('#sDiff').value=set.diff;$('#sDiffV').textContent=set.diff+' %';$('#sRing').value=String(set.ring||50);$('#sLane').value=String(set.lane);
   $('#sQual').value=String(set.quality);$('#sView').value=set.view;$('#gpuInfo').textContent=`Gráfica: ${GPU||'sin 3D'}${SOFT?' (sin tarjeta gráfica)':''} · vista ${MODE2D?'ligera':'3D'} · ${Math.round(fpsNow)} fps · calidad ${QN[Q.lv]}`;$('#sFixed').value=set.fixed;$('#sOthers').value=set.others;$('#sAuto').checked=set.autoUp;$('#sGhost').checked=set.ghost;$('#sName').value=set.actName;$('#ovSet').classList.remove('hide');
 };
-$('#sDiff').oninput=e=>$('#sDiffV').textContent=e.target.value+' %';$('#sIn').oninput=e=>$('#sInV').textContent=fmt(+e.target.value,1)+' s';
+$('#sDiff').oninput=e=>$('#sDiffV').textContent=e.target.value+' %';
 $('#bCal').onclick=()=>{$('#ovSet').classList.add('hide');calStart()};$('#calClose').onclick=calStop;setInterval(()=>{if(CAL.on)calUI()},300);
 function bikeUI(tw,tp){
   const bk=$('#sBikeT').value||'carretera',b=BIKES[bk];
@@ -2196,7 +2197,7 @@ function garNote(){
 $('#sTyreW').onchange=$('#sTyreQ').onchange=$('#sWheelT').onchange=garNote;$('#sTyreP').oninput=garNote;
 $('#bSetOk').onclick=()=>{
   const rv=+$('#sRider').value;if(rv>=30&&rv<=150)set.rider=rv;const fv=+$('#sFtp').value;if(fv>=80&&fv<=500)set.ftp=Math.round(fv);const gb=JSON.stringify(gear());set.bikeT=$('#sBikeT').value;set.wheelT=$('#sWheelT').value;set.tyreW=+$('#sTyreW').value;set.tyreQ=$('#sTyreQ').value;set.tyreP=Math.max(0,Math.min(10,+$('#sTyreP').value||0));const hm=+$('#sHrMax').value;set.hrmax=hm>=120&&hm<=230?Math.round(hm):0;if(gb!==JSON.stringify(gear()))rebuildMe();set.vshift=$('#sVshift').checked;set.shiftMode=$('#sShiftM').value;set.pace=$('#sPace').value;set.pups=$('#sPups').checked;
-  set.tod=$('#sTod').value;set.wx=$('#sWx').value;applyAmb();set.diff=+$('#sDiff').value;set.inertia=+$('#sIn').value||4;set.lane=+$('#sLane').value;
+  set.tod=$('#sTod').value;set.wx=$('#sWx').value;applyAmb();set.diff=+$('#sDiff').value;set.ring=+$('#sRing').value||50;set.lane=+$('#sLane').value;
   const ws=parseWatts($('#sFixed').value);set.fixed=ws.join(', ');set.others=Math.max(0,Math.min(10,Math.round(+$('#sOthers').value||0)));
   const nv=$('#sView').value;if(nv!==set.view){set.view=nv;toast('El cambio de vista se aplica al recargar la página (Cmd+R).',6000)}set.autoUp=$('#sAuto').checked;const ng=$('#sGhost').checked;if(ng!==set.ghost){set.ghost=ng;if(S.t===0)ghostLoad()}set.quality=$('#sQual').value;if(set.quality!=='auto')setQuality(+set.quality);set.actName=$('#sName').value.trim().slice(0,120);
   saveSet();BT.lastG=null;$('#ovSet').classList.add('hide');
