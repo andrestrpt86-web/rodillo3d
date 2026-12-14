@@ -567,7 +567,7 @@ function buildSide(r){
       pos.set([x+rx,y,z+rz,x-rx,y,z-rz],k*6);uv.set([0,acc/10,1,acc/10],k*4);segs.push([x,z,sd.w/2+2])}
     for(let i=0;i<n-1;i++){const a=i*2;idx.set([a,a+1,a+2,a+1,a+3,a+2],i*6)}
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.setIndex(new THREE.BufferAttribute(idx,1));g.computeVertexNormals();
-    const mt=mats[sd.c]||(mats[sd.c]=new THREE.MeshLambertMaterial({map:surfTex(sd.c),side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}));
+    const mt=mats[sd.c]||(mats[sd.c]=new THREE.MeshLambertMaterial({map:surfTex(sd.c),side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-.3,polygonOffsetUnits:-.5}));
     const m=new THREE.Mesh(g,mt);m.receiveShadow=true;sideGrp.add(m)}
   // fuera los árboles y matorrales que caen encima de esas carreteras
   const C=20,grid=new Map();for(const q of segs){const k=Math.floor(q[0]/C)+','+Math.floor(q[1]/C);let a=grid.get(k);if(!a)grid.set(k,a=[]);a.push(q)}
@@ -725,7 +725,7 @@ function applyAmb(){
   clouds.children.forEach((sp,i)=>{sp.material.opacity=cl*(i%3===0||cl>.7?1:.0)});clouds.visible=cl>0;
   AMB.fog=wx==='niebla';applyFog();skyG=null;
 }
-function applyFog(){if(AMB.fog){scene.fog.near=8;scene.fog.far=Math.min(Q.far,330)}else{scene.fog.near=Q.far*.1;scene.fog.far=Q.far}}
+function applyFog(){const F=farV();if(AMB.fog){scene.fog.near=8;scene.fog.far=Math.min(F,330)}else{scene.fog.near=F*.22;scene.fog.far=F}}
 let world=null,route=null,terrain=null,props2=[];
 function disposeWorld(){
   if(!world)return;
@@ -802,8 +802,9 @@ async function fetchDEM(r,ox,oz,W,H,cell){
 async function buildTerrain(r,grp){
   let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;
   for(let i=0;i<r.n;i++){x0=Math.min(x0,r.x[i]);x1=Math.max(x1,r.x[i]);z0=Math.min(z0,r.z[i]);z1=Math.max(z1,r.z[i])}
-  const M=2600,span=Math.max(x1-x0,z1-z0)+2*M;
-  const cell=Math.min(120,Math.max(18,span/420));
+  // margen de 6,5 km alrededor de la ruta para ver las montañas de verdad, con más detalle que antes
+  const M=6500,span=Math.max(x1-x0,z1-z0)+2*M;
+  const cell=Math.min(95,Math.max(20,span/500));
   const W=Math.ceil((x1-x0+2*M)/cell)+1,H=Math.ceil((z1-z0+2*M)/cell)+1,ox=x0-M,oz=z0-M,N=W*H;
   const near=new Int32Array(N).fill(-1),dist=new Float32Array(N).fill(1e9);
   for(let s=0;s<r.n;s++){
@@ -849,19 +850,21 @@ async function buildTerrain(r,grp){
     v.set(l-rr,2*cell,u-d).normalize();nrm[c*3]=v.x;nrm[c*3+1]=v.y;nrm[c*3+2]=v.z;
   }
   const mat=new THREE.MeshLambertMaterial({vertexColors:true,map:getGrassTex()});
-  const grass=[new THREE.Color(0x5f9a3c),new THREE.Color(0x86a24e),new THREE.Color(0x4d8236)],rock=new THREE.Color(0x8b8479),snow=new THREE.Color(0xf1f3f5),col=new THREE.Color();
+  const grass=[new THREE.Color(0x5f9a3c),new THREE.Color(0x86a24e),new THREE.Color(0x4d8236)],rock=new THREE.Color(0x8b8479),scrub=new THREE.Color(0x8a8a52),snow=new THREE.Color(0xf1f3f5),col=new THREE.Color();
   const CS=48;
   for(let cz=0;cz<H-1;cz+=CS)for(let cx=0;cx<W-1;cx+=CS){
     const w=Math.min(CS,W-1-cx),h=Math.min(CS,H-1-cz);
     let md=1e9;for(let gz=cz;gz<=cz+h;gz+=4)for(let gx=cx;gx<=cx+w;gx+=4)md=Math.min(md,dist[gz*W+gx]);
-    if(md>3800)continue;
+    if(md>7000)continue;
     const vc=(w+1)*(h+1),pos=new Float32Array(vc*3),nr=new Float32Array(vc*3),cl=new Float32Array(vc*3),uvs=new Float32Array(vc*2);let k=0;
     for(let gz=cz;gz<=cz+h;gz++)for(let gx=cx;gx<=cx+w;gx++){
       const c=gz*W+gx,px=ox+gx*cell,pz=oz+gz*cell,y=hgt[c];
       uvs[k/3*2]=px/7;uvs[k/3*2+1]=pz/7;pos[k]=px;pos[k+1]=y;pos[k+2]=pz;nr[k]=nrm[c*3];nr[k+1]=nrm[c*3+1];nr[k+2]=nrm[c*3+2];
       const t=fbm(px/260,pz/260)*2.999;col.copy(grass[t|0]).lerp(grass[(t|0)+1>2?0:(t|0)+1],t%1);
-      const slope=1-nrm[c*3+1];
-      if(slope>.22)col.lerp(rock,sstep((slope-.22)*5));
+      const slope=1-nrm[c*3+1],alt=y-r.minE;
+      // más arriba, monte bajo y tierra seca (mediterráneo); laderas fuertes, roca
+      if(alt>250)col.lerp(scrub,sstep((alt-250)/600)*.6);
+      if(slope>.09)col.lerp(rock,Math.min(.85,sstep((slope-.09)*4.5)));
       if(y>2300)col.lerp(snow,sstep((y-2300)/300));
       if(water&&water[c])col.setHex(0x3d7fb0);
       cl[k]=col.r;cl[k+1]=col.g;cl[k+2]=col.b;k+=3;
@@ -972,10 +975,16 @@ function bannerMat(txt){
   x.fillStyle=txt.includes('CIMA')||txt.includes('INICIO')?'#c21f3a':'#ff5a2b';x.fillRect(0,0,512,96);x.fillStyle='#fff';let fs=64;x.font=`800 ${fs}px "Barlow Condensed",sans-serif`;while(x.measureText(txt).width>480&&fs>24){fs-=4;x.font=`800 ${fs}px "Barlow Condensed",sans-serif`}x.textAlign='center';x.textBaseline='middle';x.fillText(txt,256,52);
   return new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),side:THREE.DoubleSide});
 }
+function buildArches(r){
+  const g=new THREE.Group();
+  r.climbs.forEach(c=>{arch(r,c.d0+3,`${c.name.toUpperCase()} · INICIO`,g);arch(r,c.d1,`${c.name.toUpperCase()} · CIMA`,g)});
+  arch(r,8,'SALIDA',g);arch(r,r.total-2,'META',g);return g;
+}
 function arch(r,d,txt,grp){
   const p=at(r,d),g=new THREE.Group(),post=new THREE.MeshLambertMaterial({color:0x222222});
   for(const s of[-5.2,5.2]){const m=new THREE.Mesh(new THREE.BoxGeometry(.35,6,.35),post);m.position.set(s,3,0);g.add(m)}
-  const b=new THREE.Mesh(new THREE.PlaneGeometry(10.8,2),bannerMat(txt));b.position.set(0,5.4,0);b.rotation.y=Math.PI;g.add(b);
+  const bm=bannerMat(txt);bm.side=THREE.FrontSide;const pg=new THREE.PlaneGeometry(10.8,2);
+  const b=new THREE.Mesh(pg,bm);b.position.set(0,5.4,-.03);b.rotation.y=Math.PI;g.add(b);const b2=new THREE.Mesh(pg,bm);b2.position.set(0,5.4,.03);g.add(b2);
   g.position.set(p.x,p.e,p.z);g.rotation.y=Math.atan2(p.hx,p.hz);grp.add(g);
 }
 function genProps(r,T){let RDp=null;
@@ -1022,7 +1031,7 @@ function buildProps(r,T,grp){
   instChunks(rocks,new THREE.DodecahedronGeometry(1,0),new THREE.MeshLambertMaterial({color:0x8d8a83}),(o,p,sc,E)=>{p.set(o.x,o.y-o.sc*.3,o.z);sc.set(o.sc*1.3,o.sc*.8,o.sc);E.set(0,o.yaw,0)},null,grp,1200);
   const postM=new THREE.MeshLambertMaterial({color:0xffffff}),postG=new THREE.BoxGeometry(.16,1.1,.16);postG.translate(0,.55,0);
   for(const o of all.filter(o=>o.k==='km')){const g=new THREE.Group();const pm=new THREE.Mesh(postG,postM);g.add(pm);const sp=new THREE.Sprite(kmMat(o.n));sp.scale.set(1.5,.75,1);sp.position.set(0,1.6,0);g.add(sp);g.position.set(o.x,o.y,o.z);grp.add(g);treeSegs.push({x:o.x,z:o.z,r:2,ms:[g],near:500})}
-  for(const o of all.filter(o=>o.k==='arch'))arch(r,o.d,o.txt,grp);
+
 }
 let roadGrp=null;
 function buildRoad(r){
@@ -1031,7 +1040,7 @@ function buildRoad(r){
   if(!sf)runs.push([0,0,r.n-1]);else{let st=0;for(let i=1;i<=r.n;i++)if(i===r.n||sf[i]!==sf[st]){runs.push([sf[st],Math.max(0,st-1),Math.min(r.n-1,i)]);st=i}}
   const mats={};
   for(const [si,i0,i1] of runs){if(i1<=i0)continue;
-    const mt=mats[si]||(mats[si]=new THREE.MeshLambertMaterial({map:surfTex(si),side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}));
+    const mt=mats[si]||(mats[si]=new THREE.MeshLambertMaterial({map:surfTex(si),side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-.6,polygonOffsetUnits:-1}));
     const m=new THREE.Mesh(ribbon(r,-3.6,3.6,.12,.12,10,i0,i1),mt);m.receiveShadow=true;roadGrp.add(m)}
   world.add(roadGrp);
 }
@@ -1045,7 +1054,7 @@ async function buildWorld(r){
   const sl=new THREE.Mesh(flat(ribbon(r,-3.6-ws,-3.6,-sd,.1,7)),skm),sr=new THREE.Mesh(flat(ribbon(r,3.6,3.6+ws,.1,-sd,7)),skm);sl.receiveShadow=sr.receiveShadow=true;grp.add(sl,sr);
   buildTrees(r,terrain,grp);buildRails(r,terrain,grp);if(r.towns&&r.towns.length)setTimeout(()=>{if(route===r)buildTown(r)},0);if(r.side)setTimeout(()=>{if(route===r)buildSide(r)},0);
   buildProps(r,terrain,grp);
-  arch(r,8,'SALIDA',grp);arch(r,r.total-2,'META',grp);
+  r._archG=buildArches(r);grp.add(r._archG);
   scene.add(grp);world=grp;
 }
 
@@ -1265,7 +1274,7 @@ function lapDone(){
 }
 function reverseRoute(r){
   const n=r.n,rv=a=>{const o=new a.constructor(n);for(let i=0;i<n;i++)o[i]=a[n-1-i];return o};
-  const r2=Object.assign({},r,{x:rv(r.x),z:rv(r.z),e:rv(r.e),lat:rv(r.lat),lon:rv(r.lon),fwd:null});
+  const r2=Object.assign({},r,{x:rv(r.x),z:rv(r.z),e:rv(r.e),lat:rv(r.lat),lon:rv(r.lon),fwd:null,_rev:null,_archG:null});
   r2.g=rv(r.g).map(v=>-v);let up=0,gm=0;for(let i=1;i<n;i++){if(r2.e[i]>r2.e[i-1])up+=r2.e[i]-r2.e[i-1];gm=Math.max(gm,r2.g[i])}r2.up=up;r2.gmax=gm;
   if(r.surf)r2.surf=rv(r.surf);
   r2.climbs=detectClimbs(r2);r2.towns=null;r2.urb=null;if(r.places)townsCompute(r2);
@@ -1276,6 +1285,7 @@ function uTurn(silent){
   const old=route,T=old.total;
   let nr;if(old.fwd)nr=old.fwd;else{if(!old._rev){old._rev=reverseRoute(old);old._rev.fwd=old}nr=old._rev}
   route=nr;S.dist=Math.max(0,Math.min(T,T-S.dist));
+  if(world&&!MODE2D){if(old._archG)old._archG.visible=false;if(!nr._archG){nr._archG=buildArches(nr);world.add(nr._archG)}nr._archG.visible=true}
   for(const b of bots){b.d=Math.max(0,Math.min(T-1,T-b.d));if(b.done){b.done=false;b.v=4}}
   for(const o of ONC)o.d=T-o.d;trClear();
   GH.data=null;if(GH.m)GH.m.g.visible=false;segReset();puReset();camInit=false;BT.lastG=null;S.lastE=null;
@@ -1397,6 +1407,9 @@ function updateScene(dt){
   const cp=at(route,Math.max(0,S.dist-back*.6));
   const want=new THREE.Vector3(me.g.position.x-p.hx*back*.4-cp.hx*back*.6+rx*side,0,me.g.position.z-p.hz*back*.4-cp.hz*back*.6+rz*side);
   want.y=Math.max(p.e+up,(terrain?terrain.h(want.x,want.z):0)+1.4,cp.e+up*.6);
+  // que la carretera entre la cámara y el ciclista no le tape (cambios de rasante, bajadas): la cámara sube lo justo
+  if(set.cam!==3){const camD=Math.hypot(want.x-me.g.position.x,want.z-me.g.position.z),hip=p.e+.9;
+    for(let k=1;k<=6;k++){const f=k/7,q=at(route,Math.max(0,S.dist-camD*f)),need=(q.e+.35-(1-f)*hip)/f;if(need>want.y)want.y=need}}
   // la cámara casi no se inclina con la carretera (horizonte nivelado): así las subidas se ven como rampas y las bajadas caen
   const lv=p.e+(look.e-p.e)*.25;
   const tgt=new THREE.Vector3(look.x+rx*set.lane,lv+1.1,look.z+rz*set.lane);
@@ -1489,7 +1502,7 @@ function drawHud(now){
   const P=power(now),c=cadence(now),p=route?at(route,S.dist):{g:0,e:0,x:0,z:0};
   $('#hV').textContent=fmt(S.v*3.6,1);$('#hC').textContent=c?fmt(c):'–';
   $('#hH').textContent=now-S.tH<5000&&S.hIn?S.hIn:'–';
-  $('#hD').textContent=fmt(S.odo/1000,2);$('#hDt').textContent=route?(S.lap||route.fwd?`vuelta ${S.lap+1}${route.fwd?' · al revés':''} · ${fmt((route.total-S.dist)/1000,1)} km para acabarla`:`/ ${fmt(route.total/1000,1)} km`):'/ 0 km';
+  $('#hD').textContent=fmt(S.odo/1000,2);$('#hDt').textContent=route?(S.lap||route.fwd?`${S.lap?'v. '+(S.lap+1)+' · ':''}${route.fwd?'↩ ':''}quedan ${fmt((route.total-S.dist)/1000,1)}`:`/ ${fmt(route.total/1000,1)} km`):'/ 0 km';
   const t=Math.floor(S.t);$('#hT').textContent=`${t/3600|0}:${String((t/60|0)%60).padStart(2,'0')}:${String(t%60).padStart(2,'0')}`;
   $('#hA').textContent=fmt(S.up);$('#hAP').textContent=fmt(S.t>0?S.work/S.t:0);$('#hE').textContent=fmt(p.e);
   // los vatios se calculan siempre, pero la cifra se refresca 1 vez por segundo (como un ciclocomputador), para que no baile
@@ -2473,7 +2486,7 @@ function puPanel(){
 
 /* ---------- flujo ---------- */
 function resetRide(){
-  if(route&&route.fwd){route=route.fwd;drawBases();camInit=false}
+  if(route&&route.fwd){const rv=route;route=route.fwd;if(rv._archG)rv._archG.visible=false;if(route._archG)route._archG.visible=true;drawBases();camInit=false}
   Object.assign(S,{p3:[],lm:{q:[],sum:0,acc:0,k:0},uploadedUrl:null,rideId:null,dist:0,odo:0,lap:0,v:0,run:false,t:0,up:0,lastE:null,work:0,rec:[],lastRec:0,done:false,draft:false,uploaded:false});
   S.gs=[];camInit=false;$('#bGo').textContent='Empezar';$('#bUp').disabled=false;$('#eStrava').classList.add('hide');makeBots();segReset();ghostLoad();puReset();if(WK.w){WK.t0=0;WK.done=false}
 }
@@ -2701,14 +2714,15 @@ function draw2D(dt){
 }
 
 /* ---------- calidad automática ---------- */
-const QL=[{pr:.5,far:1100,bots:150,labels:false},{pr:.7,far:1700,bots:300,labels:true},{pr:1,far:2500,bots:500,labels:true},{pr:Math.min(devicePixelRatio||1,1.5),far:3400,bots:700,labels:true}];
+const QL=[{pr:.5,far:1100,far3:1600,bots:150,labels:false},{pr:.7,far:1700,far3:2800,bots:300,labels:true},{pr:1,far:2500,far3:4800,bots:500,labels:true},{pr:Math.min(devicePixelRatio||1,1.5),far:3400,far3:6800,bots:700,labels:true}];
+const farV=()=>MODE2D?Q.far:(Q.far3||Q.far);
 const QN=['mínima','baja','media','alta'];
 const Q={lv:3,...QL[3]};
 function setQuality(lv){
   lv=Math.max(0,Math.min(3,lv));Object.assign(Q,QL[lv],{lv});
   if(renderer){renderer.setPixelRatio(Q.pr);renderer.setSize(innerWidth,innerHeight)}else size2D();
   sun.castShadow=!!(renderer&&renderer.shadowMap.enabled&&lv>=2);
-  applyFog();cam.far=Q.far+300;cam.updateProjectionMatrix();
+  applyFog();cam.far=farV()+300;cam.updateProjectionMatrix();
 }
 setQuality(set.quality==='auto'?2:+set.quality);applyAmb();setInterval(()=>{if(!set.tod||set.tod==='auto')applyAmb()},600000);
 if(MODE2D)setTimeout(()=>toast('Vista ligera: este ordenador no tiene 3D por tarjeta gráfica, así que uso una vista más sencilla que va fluida.',7000),800);
@@ -2722,7 +2736,7 @@ function fpsTick(now){
     else goodSince=now;
   }
 }
-function cullTrees(){for(const t of treeSegs){const v=Math.hypot(t.x-cam.position.x,t.z-cam.position.z)<(t.near||Q.far)+t.r;for(const m of t.ms)m.visible=v}}
+function cullTrees(){for(const t of treeSegs){const v=Math.hypot(t.x-cam.position.x,t.z-cam.position.z)<(t.near||Math.min(farV(),2600))+t.r;for(const m of t.ms)m.visible=v}}
 
 /* ---------- bucle ---------- */
 cam.position.set(0,60,120);cam.lookAt(0,0,0);
