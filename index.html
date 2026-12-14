@@ -714,7 +714,7 @@ function getGrassTex(){
 function ribbon(r,offA,offB,dyA,dyB,vlen,i0=0,i1=r.n-1){
   const n=i1-i0+1,pos=new Float32Array(n*6),uv=new Float32Array(n*4),idx=new Uint32Array((n-1)*6);
   for(let k=0;k<n;k++){const i=i0+k;
-    const a=Math.max(0,i-1),b=Math.min(n-1,i+1);let hx=r.x[b]-r.x[a],hz=r.z[b]-r.z[a];const h=Math.hypot(hx,hz)||1;hx/=h;hz/=h;
+    const a=Math.max(0,i-1),b=Math.min(r.n-1,i+1);let hx=r.x[b]-r.x[a],hz=r.z[b]-r.z[a];const h=Math.hypot(hx,hz)||1;hx/=h;hz/=h;
     const rx=-hz,rz=hx;
     pos.set([r.x[i]+rx*offA,r.e[i]+dyA,r.z[i]+rz*offA,r.x[i]+rx*offB,r.e[i]+dyB,r.z[i]+rz*offB],k*6);
     const v=i*r.step/vlen;uv.set([0,v,1,v],k*4);
