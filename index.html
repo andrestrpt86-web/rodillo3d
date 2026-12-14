@@ -1350,8 +1350,10 @@ function updateScene(dt){
   const cp=at(route,Math.max(0,S.dist-back*.6));
   const want=new THREE.Vector3(me.g.position.x-p.hx*back*.4-cp.hx*back*.6+rx*side,0,me.g.position.z-p.hz*back*.4-cp.hz*back*.6+rz*side);
   want.y=Math.max(p.e+up,(terrain?terrain.h(want.x,want.z):0)+1.4,cp.e+up*.6);
-  const tgt=new THREE.Vector3(look.x+rx*set.lane,look.e+1.1,look.z+rz*set.lane);
-  if(set.cam===3){want.set(me.g.position.x,me.g.position.y+1.55,me.g.position.z);tgt.set(look.x+rx*set.lane,look.e+1.4,look.z+rz*set.lane)}
+  // la cámara casi no se inclina con la carretera (horizonte nivelado): así las subidas se ven como rampas y las bajadas caen
+  const lv=p.e+(look.e-p.e)*.25;
+  const tgt=new THREE.Vector3(look.x+rx*set.lane,lv+1.1,look.z+rz*set.lane);
+  if(set.cam===3){want.set(me.g.position.x,me.g.position.y+1.55,me.g.position.z);tgt.set(look.x+rx*set.lane,lv+1.4,look.z+rz*set.lane)}
   me.g.visible=set.cam!==3;
   if(!camInit){camPos.copy(want);camLook.copy(tgt);camInit=true}
   const k=1-Math.exp(-dt*(set.cam===3?12:4.5));camPos.lerp(want,k);camLook.lerp(tgt,k);
