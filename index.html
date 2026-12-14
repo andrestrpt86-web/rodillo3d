@@ -1384,6 +1384,32 @@ function onBike(dv){
   if(f&64){if(o+2<=L){S.pIn=dv.getInt16(o,true);S.tP=now}o+=2}
   if(f&128)o+=2;if(f&256)o+=5;
   if(f&512&&o+1<=L){const h=dv.getUint8(o);if(h){S.hIn=h;S.tH=now}}
+  trLearn(now);
+}
+/* Aprende cómo frena el rodillo por su cuenta (su propio aire y el peso que tiene configurado), con los vatios y la
+   velocidad que mide él mismo y la pendiente que le mandamos: F = P/v = Mr·g·(pendiente+0,004) + ½·cw·v².
+   Con eso, las marchas le restan exactamente lo que el rodillo ya pone y el resto va en la pendiente. */
+const TRC=(()=>{try{return Object.assign({a:0,b:0,c:0,d:0,e:0,n:0},JSON.parse(localStorage.getItem('r3d_trc')||'{}'))}catch(e){return{a:0,b:0,c:0,d:0,e:0,n:0}}})();
+const TRK={last:0,v0:0,sv:0,sP:0,k:0};
+function trModel(){
+  // mínimos cuadrados con un previo (masa = la tuya, aire 0,51 como el estándar FTMS), que pesa como 40 muestras
+  const M0=set.rider+bikeKg(),W=40,x1=9.81*.01,P1=W*x1*x1,P2=W*2500*.25,
+    A=TRC.a+P1,B=TRC.b,C=TRC.c+P2,D=TRC.d+P1*M0,E=TRC.e+P2*.51,det=A*C-B*B;
+  let M=M0,cw=.51;if(det>1e-9){M=(D*C-B*E)/det;cw=(A*E-B*D)/det}
+  return{M:Math.max(45,Math.min(140,M)),cw:Math.max(0,Math.min(.9,cw)),n:TRC.n};
+}
+function trLearn(now){
+  if(!S.run||!BT.cp||BT.calib||wkCur()&&set.erg||!(set.vshift&&set.shiftMode!=='pend'))return;
+  if(now-(S.tP||0)>1500||now-(S.tS||0)>1500)return;
+  TRK.sv+=S.sIn/3.6;TRK.sP+=S.pIn;TRK.k++;
+  if(now-TRK.last<2000)return;
+  const v=TRK.sv/TRK.k,P=TRK.sP/TRK.k,dv=Math.abs(v-TRK.v0);TRK.v0=v;TRK.last=now;TRK.sv=TRK.sP=TRK.k=0;
+  // solo tramos estables: velocidad casi constante, sin cambio de pendiente reciente
+  if(v<4||P<60||dv>.35||BT.gsSent==null||now-(BT.gsT||0)<3000)return;
+  const F=P/v,x1=9.81*(BT.gsSent+.004),x2=.5*v*v;
+  TRC.a+=x1*x1;TRC.b+=x1*x2;TRC.c+=x2*x2;TRC.d+=x1*F;TRC.e+=x2*F;TRC.n++;
+  if(TRC.n>600){for(const k of'abcde')TRC[k]*=.5;TRC.n=300}
+  if(TRC.n%5===0){try{localStorage.setItem('r3d_trc',JSON.stringify(TRC))}catch(e){}}
 }
 function onPow(dv){
   const now=performance.now(),f=dv.getUint16(0,true);S.pIn=dv.getInt16(2,true);S.tP=now;
@@ -1565,12 +1591,14 @@ function sendGrade(now){
     const m=set.rider+bikeKg()-(pu==='pluma'?8:0),th=Math.atan(at(route,S.dist).g*set.diff/100),vv=vw*k,cda=myCdA()*(S.draft||1)*(pu==='aero'?.75:1);
     // Se manda viento 0 para que el rodillo no sume su propio aire: así toda la fuerza va en la pendiente y
     // casi ninguna marcha cae por debajo de 0 % (por debajo el KICKR se queda en su mínimo y todas las marchas se notan igual).
-    const Fv=m*9.81*(crr*Math.cos(th)+Math.sin(th))+.5*1.225*cda*vv*vv,Ft=k*Fv,CW=0,CRR=.004,M=set.rider+bikeKg();
-    const gs=Math.max(-.1,Math.min(.2,Ft/(M*9.81)-CRR));
+    // Al rodillo le quitamos lo que ya pone él por su cuenta (aprendido en trModel); el resto va como pendiente.
+    const Fv=m*9.81*(crr*Math.cos(th)+Math.sin(th))+.5*1.225*cda*vv*vv,Ft=k*Fv,TM=trModel(),CW=.51,CRR=.004;
+    const gs=Math.max(-.1,Math.min(.2,(Ft-.5*TM.cw*vw*vw)/(TM.M*9.81)-CRR));
     // "empujón" al cambiar: durante 1 s se manda un poco más del salto, para que el KICKR (que suaviza los cambios de pendiente) llegue antes
     const kick=BT.kickT&&now-BT.kickT<1000&&BT.kickPrev!=null?(gs-BT.kickPrev)*.8:0;BT.vsG=gs;
     const v=Math.round(Math.max(-.1,Math.min(.2,gs+kick))*1000)*10,key='cog'+v;
     if(key===BT.lastG&&now-BT.lastSend<5000)return;if(now-BT.lastSend<900)return;
+    if(BT.gsSent!==v/10000){BT.gsT=now}BT.gsSent=v/10000;
     BT.lastG=key;BT.lastSend=now;const b=new DataView(new ArrayBuffer(7));b.setUint8(0,0x11);b.setInt16(1,0,true);b.setInt16(3,v,true);b.setUint8(5,Math.round(CRR*10000));b.setUint8(6,Math.round(CW*100));const cp=BT.cp;btq(()=>write(cp,b.buffer));return;
   }
   const g=S.run?at(route,S.dist).g*set.diff/100+gearOffset():0,v=Math.round(Math.max(-.1,Math.min(.2,g))*10000),pu=PU.active&&PU.until>S.t?PU.active:null,cw=Math.round(1.225*myCdA()*(S.draft&&S.run?S.draft:1)*(pu==='aero'?.75:1)*100),crr=Math.round(Math.min(.0254,crrAt(S.dist))*10000);
