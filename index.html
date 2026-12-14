@@ -124,7 +124,7 @@ textarea{width:100%;background:#0b1410;border:1px solid var(--line);border-radiu
 <div id="side"><canvas id="map"></canvas><canvas id="ahead" aria-label="Perfil de los próximos 2 km"></canvas><div id="riders"><h3>Ciclistas cerca</h3><div id="rList"></div></div></div>
 <canvas id="prof"></canvas>
 <div id="pwr"><button id="pm50" aria-label="Bajar 50 vatios">−50</button><button id="pm10" aria-label="Bajar 10 vatios">−10</button><button id="pp10" aria-label="Subir 10 vatios">+10</button><button id="pp50" aria-label="Subir 50 vatios">+50</button></div>
-<div id="gearw" class="hide"><button id="gDn" aria-label="Bajar marcha">−</button><div><small>Marcha</small><b class="num" id="gNum">11</b><small id="gTxt">50×19</small></div><button id="gUp" aria-label="Subir marcha">+</button><button id="lnL" aria-label="Moverse a la izquierda">◀</button><button id="lnR" aria-label="Moverse a la derecha">▶</button></div>
+<div id="gearw" class="hide"><button id="gDn" aria-label="Bajar marcha">−</button><div><small>Marcha</small><b class="num" id="gNum">11</b><small id="gTxt">50×19</small></div><button id="gUp" aria-label="Subir marcha">+</button><button id="lnL" aria-label="Moverse a la izquierda">◀</button><button id="lnR" aria-label="Moverse a la derecha">▶</button><button id="bTurn" aria-label="Dar la vuelta" title="Dar la vuelta (U)">↩︎</button></div>
 <div id="puw" class="hide"><div><small id="puLbl">Power-up</small><b id="puName"></b><small id="puDesc"></small></div><button id="puUse" class="pri">Usar (P)</button></div>
 <div id="keys">↑ ↓ potencia · ← → moverse · Mayús ×5 · Espacio pausa · C cámara · <span id="fps">– fps</span></div>
 <div id="toast" class="hide"></div>
@@ -208,6 +208,8 @@ code{background:#0b1410;padding:1px 5px;border-radius:5px}
     <label class="f">Rodillo para los cambios virtuales
       <select id="sShiftM"><option value="cog">Con Zwift Cog (un solo piñón): cada marcha cambia la resistencia del rodillo</option><option value="pend">Con cassette normal: solo cambia la pendiente</option></select></label>
     <label class="f">Letras del Zwift Click (mando derecho)<select id="sClickMap"><option value="bajar">Todas bajan de marcha</option><option value="mover">Y y B bajan de marcha · Z mueve a la izquierda · A a la derecha</option></select></label>
+    <label class="c"><input type="checkbox" id="sLoop"> Al acabar la ruta, seguir (si es circular, otra vuelta; si no, da la vuelta y vuelve por el mismo camino)</label>
+    <label class="f">Ciclistas de frente (en sentido contrario)<select id="sContra"><option value="0">Ninguno</option><option value="3">Pocos</option><option value="5">Normal</option><option value="10">Muchos</option></select></label>
     <label class="c"><input type="checkbox" id="sAutoW"> Coger rueda automáticamente (si llevas a alguien a menos de 14 m delante, te pones detrás; al moverte tú, se desactiva 6 s)</label>
     <label class="f">Plato en el que llevas la cadena (con Zwift Cog)<select id="sRing"><option value="34">34 dientes</option><option value="36">36 dientes</option><option value="39">39 dientes</option><option value="46">46 dientes</option><option value="48">48 dientes</option><option value="50">50 dientes</option><option value="52">52 dientes</option><option value="53">53 dientes</option></select></label>
     <p class="note">Cuéntalos o míralo en el plato: con él calculo cómo se siente cada marcha. Si todas las marchas te parecen demasiado duras, prueba a elegir un plato más grande aquí; si demasiado blandas, uno más pequeño.</p><input type="hidden" id="sIn">
@@ -328,7 +330,7 @@ code{background:#0b1410;padding:1px 5px;border-radius:5px}
 const $=s=>document.querySelector(s);
 const R=6371000,D2R=Math.PI/180;
 const fmt=(v,d=0)=>v.toLocaleString('es-ES',{minimumFractionDigits:d,maximumFractionDigits:d});
-const set={rider:75,bike:8.5,diff:50,lane:1.6,cam:0,fixed:'150, 180, 210, 250',others:10,pelo:2,autoUp:true,actName:'',quality:'auto',view:'auto',ftp:200,erg:true,ghost:true,bikeT:'carretera',wheelT:'medio',tyreW:28,tyreQ:'serie',tyreP:0,hrmax:0,ring:50,psm:3,clickMap:'bajar',autoWheel:true,tod:'auto',wx:'despejado',vshift:true,shiftMode:'cog',gear:11,pace:'0',pups:true};
+const set={rider:75,bike:8.5,diff:50,lane:1.6,cam:0,fixed:'150, 180, 210, 250',others:10,pelo:2,autoUp:true,actName:'',quality:'auto',view:'auto',ftp:200,erg:true,ghost:true,bikeT:'carretera',wheelT:'medio',tyreW:28,tyreQ:'serie',tyreP:0,hrmax:0,ring:50,psm:3,clickMap:'bajar',autoWheel:true,tod:'auto',wx:'despejado',vshift:true,shiftMode:'cog',gear:11,contra:5,loop:true,pace:'0',pups:true};
 try{Object.assign(set,JSON.parse(localStorage.getItem('rodillo3d')||'{}'))}catch(e){}
 const saveSet=()=>{try{localStorage.setItem('rodillo3d',JSON.stringify(set))}catch(e){}};
 let toastT=0;
@@ -1120,7 +1122,7 @@ function drawLabel(b){
   x.fillStyle='#fff';x.font='700 30px "Barlow Condensed",Barlow,sans-serif';x.textBaseline='middle';
   x.fillText(b.flat>S.t?`${b.n} · ¡pinchazo!`:`${b.n} · ${Math.round(b.P)} W`,48,33);t.needsUpdate=true;
 }
-function clearBots(){bots.forEach(b=>{scene.remove(b.m.g);b.m.mJ.dispose();b.lab.material.map.dispose();b.lab.material.dispose()});bots=[]}
+function clearBots(){bots.forEach(b=>{scene.remove(b.m.g);b.m.mJ.dispose();b.lab.material.map.dispose();b.lab.material.dispose()});bots=[];oncClear()}
 function makeBots(){
   clearBots();if(!route)return;
   const rnd=rng((Date.now()&0xfffff)+7),defs=[];
@@ -1132,7 +1134,7 @@ function makeBots(){
   const np=Math.max(0,Math.min(4,set.pelo??2));
   for(let p=0;p<np;p++){const sz=6+Math.floor(rnd()*5),wkg=Math.round((2.4+rnd()*1)*10)/10,ahead=p%2===0,d0=ahead?Math.min(route.total*.6,500+p*2500+rnd()*1500):0,delay=ahead?0:40+p*60+rnd()*60;
     for(let j=0;j<sz;j++)defs.push({type:'pelo',pl:p,j,sz,wkg,d0,delay})}
-  const lanes=[-2.7,-1.6,-.5,.6,1.6,2.7].filter(l=>Math.abs(l-set.lane)>.8);
+  const lanes=[-1.2,-.4,.6,1.6,2.7].filter(l=>Math.abs(l-set.lane)>.8);
   let fixedI=0,otherI=0;
   defs.forEach((d,i)=>{
     const col=d.type==='grupo'?0x00a3b4:BOT_COLS[i%BOT_COLS.length],m=makeRider(col,{deep:[0,.045,.065][Math.floor(rnd()*3)]});scene.add(m.g);
@@ -1163,7 +1165,7 @@ function botPower(b,g,dt){
 }
 
 /* ---------- estado y física ---------- */
-const S={p3:[],lm:{q:[],sum:0,acc:0,k:0},gs:[],dist:0,v:0,run:false,t:0,up:0,lastE:null,work:0,crank:0,sim:150,src:'teclado',pIn:0,cIn:0,hIn:0,tP:0,tC:0,tH:0,rec:[],lastRec:0,done:false,draft:false,uploaded:false};
+const S={p3:[],lm:{q:[],sum:0,acc:0,k:0},gs:[],dist:0,odo:0,lap:0,v:0,run:false,t:0,up:0,lastE:null,work:0,crank:0,sim:150,src:'teclado',pIn:0,cIn:0,hIn:0,tP:0,tC:0,tH:0,rec:[],lastRec:0,done:false,draft:false,uploaded:false};
 function power(now){if(S.src==='teclado')return S.sim;return now-S.tP<3000?Math.max(0,S.pIn):0}
 function cadence(now){if(now-S.tC<3000)return S.cIn;if(S.src==='teclado'){if(!(S.sim>0))return 0;if(set.vshift&&S.v>.5)return Math.max(40,Math.min(130,Math.round(S.v/(2.1*GEARS[set.gear])*60)));return Math.round(78+S.sim/25)}return 0}
 const CDA=.32;
@@ -1194,11 +1196,57 @@ function laneTick(dt,now){
   if(set.autoWheel!==false&&now-LANE.manual>6000&&S.run){let best=null;for(const b of bots){if(b.done||b.t<b.delay)continue;const g=b.d-S.dist;if(g>.5&&g<14&&(!best||g<best.g))best={g,l:b.lane}}if(best)LANE.t=best.l}
   const dl=LANE.t-set.lane;if(Math.abs(dl)>.01)set.lane+=Math.sign(dl)*Math.min(Math.abs(dl),1.6*dt);
 }
+/* ---------- vueltas, dar la vuelta y ciclistas de frente ---------- */
+const isLoop=r=>Math.hypot(r.x[0]-r.x[r.n-1],r.z[0]-r.z[r.n-1])<300;
+function lapDone(){
+  S.lap++;GH.data=null;
+  if(isLoop(route)){S.dist-=route.total;segReset();puReset();toast(`Vuelta ${S.lap} completada · ${tfmt(S.t)}. Sigues con la vuelta ${S.lap+1}.`,6000)}
+  else{uTurn(true);toast(`Fin de la ruta (${fmt(S.odo/1000,1)} km). Das la vuelta y sigues por el mismo camino.`,6000)}
+  BT.lastG=null;
+}
+function reverseRoute(r){
+  const n=r.n,rv=a=>{const o=new a.constructor(n);for(let i=0;i<n;i++)o[i]=a[n-1-i];return o};
+  const r2=Object.assign({},r,{x:rv(r.x),z:rv(r.z),e:rv(r.e),lat:rv(r.lat),lon:rv(r.lon),fwd:null});
+  r2.g=rv(r.g).map(v=>-v);let up=0,gm=0;for(let i=1;i<n;i++){if(r2.e[i]>r2.e[i-1])up+=r2.e[i]-r2.e[i-1];gm=Math.max(gm,r2.g[i])}r2.up=up;r2.gmax=gm;
+  if(r.surf)r2.surf=rv(r.surf);
+  r2.climbs=detectClimbs(r2);r2.towns=null;r2.urb=null;if(r.places)townsCompute(r2);
+  return r2;
+}
+function uTurn(silent){
+  if(!route)return;
+  const old=route,T=old.total;
+  let nr;if(old.fwd)nr=old.fwd;else{if(!old._rev){old._rev=reverseRoute(old);old._rev.fwd=old}nr=old._rev}
+  route=nr;S.dist=Math.max(0,Math.min(T,T-S.dist));
+  for(const b of bots){b.d=Math.max(0,Math.min(T-1,T-b.d));if(b.done){b.done=false;b.v=4}}
+  for(const o of ONC)o.d=T-o.d;
+  GH.data=null;if(GH.m)GH.m.g.visible=false;segReset();puReset();camInit=false;BT.lastG=null;S.lastE=null;
+  try{drawBases()}catch(e){}
+  if(MODE2D)prep2D(route);
+  if(!silent)toast(route.fwd?'Has dado la vuelta: ahora vas en sentido contrario.':'Has dado la vuelta: vuelves al sentido de la ruta.',4000);
+}
+let ONC=[];const oncR=rng(99);
+function oncClear(){ONC.forEach(o=>{scene.remove(o.m.g);o.m.mJ.dispose()});ONC=[]}
+function oncAdd(d){
+  const col=BOT_COLS[Math.floor(oncR()*BOT_COLS.length)],m=makeRider(col,{deep:[0,.045][Math.floor(oncR()*2)]});scene.add(m.g);
+  ONC.push({d,col,m,lane:-(2.0+oncR()*.9),base:6.5+oncR()*3.5,v:8,crank:oncR()*6});
+}
+function oncTick(dt){
+  const N=Math.max(0,Math.min(12,set.contra??5));if(!route)return;
+  for(const o of ONC){const g=-at(route,o.d).g;o.v=Math.max(3,Math.min(17,o.base*(1-g*7)));o.d-=o.v*dt}
+  for(let i=ONC.length-1;i>=0;i--){const o=ONC[i];if(o.d<S.dist-150||o.d<=1||ONC.length>N){scene.remove(o.m.g);o.m.mJ.dispose();ONC.splice(i,1)}}
+  if(ONC.length<N&&S.run&&oncR()<dt*.25){const d=S.dist+700+oncR()*900;if(d<route.total-5)oncAdd(d)}
+  if(!ONC.length&&N&&S.t<1){for(let k=0;k<N;k++){const d=S.dist+150+oncR()*1400;if(d<route.total-5)oncAdd(d)}}
+}
+function oncPlace(dt){
+  for(const o of ONC){const vis=Math.abs(o.d-S.dist)<Q.bots;o.m.g.visible=vis;if(!vis)continue;
+    const p=placeRider(o.m,o.d,o.lane);o.m.g.rotation.set(Math.atan(p.g),Math.atan2(p.hx,p.hz)+Math.PI,0,'YXZ');
+    o.m.wheels.forEach(w=>w.rotation.x+=o.v*dt/.34);o.crank+=1.4*Math.PI*2*dt;o.m.pose(o.crank)}
+}
 function physics(dt,now){
   const wc=wkCur();if(wc&&S.src==='teclado')S.sim=wc.target;
   const P=power(now),pu=PU.active&&PU.until>S.t?PU.active:null,m=set.rider+bikeKg()-(pu==='pluma'?8:0),d0=S.dist;
   {const df=drafting(S.dist,'me');S.draft=pu==='rebufo'?Math.min(df||1,.7):(df&&df<.98?df:0)}
-  const u={d:S.dist,v:S.v,draft:S.draft};advance(u,P,m,dt,myCdA()*(pu==='aero'?.75:1),crrAt(S.dist));S.dist=u.d;S.v=u.v;
+  const u={d:S.dist,v:S.v,draft:S.draft};advance(u,P,m,dt,myCdA()*(pu==='aero'?.75:1),crrAt(S.dist));S.odo+=Math.max(0,u.d-S.dist);S.dist=u.d;S.v=u.v;
   puCheck(d0,S.dist);
   S.t+=dt;S.work+=P*dt;
   while(S.gs.length<=S.t)S.gs.push(Math.round(S.dist*10)/10);
@@ -1209,10 +1257,11 @@ function physics(dt,now){
     if(b.t<b.delay){b.t+=dt;continue}
     b.draft=drafting(b.d,b);
     const g=at(route,b.d).g,bd0=b.d;b.P=b.flat>S.t?0:botPower(b,g,dt);if(b.flat>S.t)b.v*=Math.max(0,1-dt*1.5);advance(b,b.P,b.kg+8,dt);segBot(b,bd0,b.d,dt);
-    if(b.d>=route.total-.5){b.done=true;b.v=0}
+    if(b.d>=route.total-.5){if(set.loop!==false&&isLoop(route)){b.d-=route.total}else{b.done=true;b.v=0}}
   }
-  if(now-S.lastRec>=1000){S.lastRec=now;lmPush(Math.round(P));const q=at(route,S.dist);S.rec.push({t:Date.now(),lat:q.lat,lon:q.lon,e:q.e,d:S.dist,p:Math.round(P),c:Math.round(cadence(now)),h:now-S.tH<5000?S.hIn:0,v:S.v})}
-  if(S.dist>=route.total-.01)finish(true);
+  oncTick(dt);
+  if(now-S.lastRec>=1000){S.lastRec=now;lmPush(Math.round(P));const q=at(route,S.dist);S.rec.push({t:Date.now(),lat:q.lat,lon:q.lon,e:q.e,d:S.odo,p:Math.round(P),c:Math.round(cadence(now)),h:now-S.tH<5000?S.hIn:0,v:S.v})}
+  if(S.dist>=route.total-.01){if(set.loop!==false)lapDone();else finish(true)}
 }
 
 /* ---------- cámara y colocación ---------- */
@@ -1231,6 +1280,7 @@ function updateScene(dt){
     if(b.v>.3&&b.P>40){b.crank+=(80+b.P/30)/60*Math.PI*2*dt;b.m.pose(b.crank)}
     b.lab.visible=Q.labels&&!b.nolab&&Math.abs(b.d-S.dist)<160;
   }
+  oncPlace(dt);
   if(GH.data){if(!GH.m)GH.m=makeGhost();const gd=ghostD();const v=Math.abs(gd-S.dist)<Q.bots&&gd<route.total;GH.m.g.visible=v;if(v){placeRider(GH.m,gd,set.lane-1.1);GH.m.wheels.forEach(w=>w.rotation.x+=S.v*dt/.34);GH.m.pose(S.crank+1)}}else if(GH.m)GH.m.g.visible=false;
   const look=at(route,S.dist+12),[back,up,side]=CAMS[set.cam];
   const cp=at(route,Math.max(0,S.dist-back*.6));
@@ -1323,7 +1373,7 @@ function drawHud(now){
   const P=power(now),c=cadence(now),p=route?at(route,S.dist):{g:0,e:0,x:0,z:0};
   $('#hV').textContent=fmt(S.v*3.6,1);$('#hC').textContent=c?fmt(c):'–';
   $('#hH').textContent=now-S.tH<5000&&S.hIn?S.hIn:'–';
-  $('#hD').textContent=fmt(S.dist/1000,2);$('#hDt').textContent=`/ ${route?fmt(route.total/1000,1):0} km`;
+  $('#hD').textContent=fmt(S.odo/1000,2);$('#hDt').textContent=route?(S.lap||route.fwd?`vuelta ${S.lap+1}${route.fwd?' · al revés':''} · ${fmt((route.total-S.dist)/1000,1)} km para acabarla`:`/ ${fmt(route.total/1000,1)} km`):'/ 0 km';
   const t=Math.floor(S.t);$('#hT').textContent=`${t/3600|0}:${String((t/60|0)%60).padStart(2,'0')}:${String(t%60).padStart(2,'0')}`;
   $('#hA').textContent=fmt(S.up);$('#hAP').textContent=fmt(S.t>0?S.work/S.t:0);$('#hE').textContent=fmt(p.e);
   const p3=pSmooth(now,P);$('#hP').textContent=fmt(p3);
@@ -1587,7 +1637,9 @@ function sendGrade(now){
     //  - fuerza que deberías notar en la rueda del rodillo: k · F(calle a vw·k)
     //  - se le resta lo que el rodillo ya pone por sí mismo (rodadura 0,004 y aire 0,51 a vw) y el resto se manda como pendiente
     const pu=PU.active&&PU.until>S.t?PU.active:null,k=GEARS[set.gear]/((+set.ring||50)/14),crr=crrAt(S.dist);
-    const fresh=now-(S.tS||0)<2500&&S.sIn>0;let vw=fresh?S.sIn/3.6:S.v/k;BT.vw=BT.vw==null?vw:BT.vw+(vw-BT.vw)*.35;vw=Math.max(0,BT.vw);
+    const fresh=now-(S.tS||0)<2500&&S.sIn>0;let vw=fresh?S.sIn/3.6:S.v/k;
+    // velocidad del volante suavizada (~3 s) para que la dureza no baile con cada pedalada
+    const dtv=Math.min(1,(now-(BT.vwT||now))/1000);BT.vwT=now;BT.vw=BT.vw==null?vw:BT.vw+(vw-BT.vw)*(1-Math.exp(-dtv/3));vw=Math.max(0,BT.vw);
     const m=set.rider+bikeKg()-(pu==='pluma'?8:0),th=Math.atan(at(route,S.dist).g*set.diff/100),vv=vw*k,cda=myCdA()*(S.draft||1)*(pu==='aero'?.75:1);
     // Se manda viento 0 para que el rodillo no sume su propio aire: así toda la fuerza va en la pendiente y
     // casi ninguna marcha cae por debajo de 0 % (por debajo el KICKR se queda en su mínimo y todas las marchas se notan igual).
@@ -1598,6 +1650,8 @@ function sendGrade(now){
     const kick=BT.kickT&&now-BT.kickT<1000&&BT.kickPrev!=null?(gs-BT.kickPrev)*.8:0;BT.vsG=gs;
     const v=Math.round(Math.max(-.1,Math.min(.2,gs+kick))*1000)*10,key='cog'+v;
     if(key===BT.lastG&&now-BT.lastSend<5000)return;if(now-BT.lastSend<900)return;
+    // zona muerta: cambios de menos de 0,3 % no se mandan (salvo al cambiar de marcha), así el rodillo no está corrigiendo todo el rato
+    if(BT.lastG!=null&&!kick&&BT.gsSent!=null&&Math.abs(v/10000-BT.gsSent)<.003&&now-BT.lastSend<5000)return;
     if(BT.gsSent!==v/10000){BT.gsT=now}BT.gsSent=v/10000;
     BT.lastG=key;BT.lastSend=now;const b=new DataView(new ArrayBuffer(7));b.setUint8(0,0x11);b.setInt16(1,0,true);b.setInt16(3,v,true);b.setUint8(5,Math.round(CRR*10000));b.setUint8(6,Math.round(CW*100));const cp=BT.cp;btq(()=>write(cp,b.buffer));return;
   }
@@ -1616,7 +1670,7 @@ function tcx(){
   const pts=r.map(q=>`<Trackpoint><Time>${iso(q.t)}</Time><Position><LatitudeDegrees>${q.lat.toFixed(7)}</LatitudeDegrees><LongitudeDegrees>${q.lon.toFixed(7)}</LongitudeDegrees></Position><AltitudeMeters>${q.e.toFixed(1)}</AltitudeMeters><DistanceMeters>${q.d.toFixed(1)}</DistanceMeters>${q.h>0?`<HeartRateBpm><Value>${q.h}</Value></HeartRateBpm>`:''}<Cadence>${Math.min(254,q.c)}</Cadence><Extensions><ns3:TPX><ns3:Speed>${q.v.toFixed(2)}</ns3:Speed><ns3:Watts>${q.p}</ns3:Watts></ns3:TPX></Extensions></Trackpoint>`).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>
 <TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2" xmlns:ns3="http://www.garmin.com/xmlschemas/ActivityExtension/v2">
-<Activities><Activity Sport="Biking"><Id>${st}</Id><Lap StartTime="${st}"><TotalTimeSeconds>${Math.round(S.t)}</TotalTimeSeconds><DistanceMeters>${S.dist.toFixed(1)}</DistanceMeters><Calories>${Math.round(S.work/1000/.24/4.184)}</Calories><Intensity>Active</Intensity><TriggerMethod>Manual</TriggerMethod><Track>
+<Activities><Activity Sport="Biking"><Id>${st}</Id><Lap StartTime="${st}"><TotalTimeSeconds>${Math.round(S.t)}</TotalTimeSeconds><DistanceMeters>${S.odo.toFixed(1)}</DistanceMeters><Calories>${Math.round(S.work/1000/.24/4.184)}</Calories><Intensity>Active</Intensity><TriggerMethod>Manual</TriggerMethod><Track>
 ${pts}
 </Track></Lap><Notes>${esc(route.name)} · Rodillo 3D</Notes></Activity></Activities></TrainingCenterDatabase>`;
 }
@@ -1652,7 +1706,7 @@ function fitFile(rec,info){
   c=0;for(const b of body)c=fcrc(c,b);
   const all=new Uint8Array(14+body.length+2);all.set(hdr,0);all.set(body,14);all[all.length-2]=c&255;all[all.length-1]=c>>8;return all;
 }
-function rideFit(){return fitFile(S.rec,{time:S.t,dist:S.dist,up:S.up,kj:Math.round(S.work/1000),ftp:set.ftp,an:analyze()})}
+function rideFit(){return fitFile(S.rec,{time:S.t,dist:S.odo,up:S.up,kj:Math.round(S.work/1000),ftp:set.ftp,an:analyze()})}
 const b64=u8=>{let s='';for(let i=0;i<u8.length;i+=32768)s+=String.fromCharCode.apply(null,u8.subarray(i,i+32768));return btoa(s)};
 const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 let dlCap=Promise.resolve(null);
@@ -1757,7 +1811,7 @@ function actDesc(){
   const ap=S.t?Math.round(S.work/S.t):0;
   const fx=bots.filter(b=>b.type==='fija').length,ot=bots.length-fx;
   const sg=SEG.list.filter(x=>x.done!=null).map(x=>`${x.c.name}: ${tfmt(x.done)}${x.isPB?' (mejor marca)':''}${x.rank===1?' · KOM':''}`);
-  return `Ruta: ${route.name}\n${fmt(S.dist/1000,1)} km · ${fmt(S.up)} m de desnivel · ${ap} W de media${WK.w?'\nEntreno: '+WK.w.name:''}${sg.length?'\n'+sg.join('\n'):''}\nRodada en Rodillo 3D${bots.length?` con ${bots.length} ciclistas virtuales`:''}.`;
+  return `Ruta: ${route.name}\n${fmt(S.odo/1000,1)} km · ${fmt(S.up)} m de desnivel · ${ap} W de media${WK.w?'\nEntreno: '+WK.w.name:''}${sg.length?'\n'+sg.join('\n'):''}\nRodada en Rodillo 3D${bots.length?` con ${bots.length} ciclistas virtuales`:''}.`;
 }
 const extId=t=>'rodillo3d-'+Math.round(t/1000);
 async function stUploadAny(pl,name,desc,ext){
@@ -1789,7 +1843,7 @@ function tfmt(sec){sec=Math.max(0,Math.round(sec));const h=sec/3600|0,m=(sec/60|
 function fmtD(m){return m<1000?`${fmt(Math.max(0,m))} m`:`${fmt(m/1000,1)} km`}
 function lsGet(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}}
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){toast('No se pudo guardar (almacenamiento lleno).')}}
-function routeKey(){return `${Math.round(route.total)}_${route.lat[0].toFixed(4)}_${route.lon[0].toFixed(4)}`}
+function routeKey(r=route){return `${Math.round(r.total)}_${r.lat[0].toFixed(4)}_${r.lon[0].toFixed(4)}`}
 function crossT(d0,d1,mark,t1,dt){return t1-dt*(d1-mark)/Math.max(1e-6,d1-d0)}
 
 /* ---------- segmentos (subidas cronometradas) ---------- */
@@ -1988,7 +2042,7 @@ let liveT=0;
 function confirmDel(b){if(b.dataset.sure)return true;b.dataset.sure=1;b.textContent='¿Seguro?';setTimeout(()=>{delete b.dataset.sure;b.textContent='Borrar'},3000);return false}
 async function liveSave(){
   if(!route||route.demo||S.rec.length<20)return;
-  try{await dbPut('live',{k:'cur',saved:Date.now(),rk:routeKey(),name:route.name,st:{dist:S.dist,t:S.t,up:S.up,work:S.work,rec:S.rec,gs:S.gs,lastE:S.lastE},wk:WK.w?{w:WK.w,t0:WK.t0,done:WK.done}:null})}catch(e){console.warn('live',e)}
+  try{await dbPut('live',{k:'cur',saved:Date.now(),rk:routeKey(route.fwd||route),rev:!!route.fwd,name:route.name,st:{dist:S.dist,odo:S.odo,lap:S.lap,t:S.t,up:S.up,work:S.work,rec:S.rec,gs:S.gs,lastE:S.lastE},wk:WK.w?{w:WK.w,t0:WK.t0,done:WK.done}:null})}catch(e){console.warn('live',e)}
 }
 async function liveClear(){try{await dbDel('live','cur')}catch(e){}}
 async function liveOffer(){
@@ -1996,9 +2050,9 @@ async function liveOffer(){
   if(!L||Date.now()-L.saved>3*864e5||!L.st||!L.st.rec||L.st.rec.length<20){if(L)liveClear();return}
   const rt=await dbGet('routes',L.rk).catch(()=>null);if(!rt){liveClear();return}
   const el=$('#recov');el.classList.remove('hide');
-  el.innerHTML=`<b>Tienes una salida sin terminar</b><br>${esc(L.name)} · ${fmt(L.st.dist/1000,1)} km · ${tfmt(L.st.t)} · guardada ${new Date(L.saved).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short'})}<div class="row"><button class="pri" id="recGo">Recuperarla y seguir</button><button id="recSave">Guardarla como terminada</button><button id="recNo">Descartar</button></div>`;
+  el.innerHTML=`<b>Tienes una salida sin terminar</b><br>${esc(L.name)} · ${fmt((L.st.odo??L.st.dist)/1000,1)} km · ${tfmt(L.st.t)} · guardada ${new Date(L.saved).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short'})}<div class="row"><button class="pri" id="recGo">Recuperarla y seguir</button><button id="recSave">Guardarla como terminada</button><button id="recNo">Descartar</button></div>`;
   const restore=after=>loadRoute({name:rt.name,src:rt.src,surf:rt.surf,places:rt.places,pts:rt.pts.map(q=>({lat:q[0],lon:q[1],ele:q[2]==null?NaN:q[2]})),after:()=>{
-    Object.assign(S,L.st,{run:false,lastRec:0,rideId:null});if(L.wk){WK.w=L.wk.w;WK.t0=L.wk.t0;WK.done=L.wk.done}
+    if(L.rev)uTurn(true);Object.assign(S,L.st,{run:false,lastRec:0,rideId:null});if(S.odo==null)S.odo=S.dist;if(L.wk){WK.w=L.wk.w;WK.t0=L.wk.t0;WK.done=L.wk.done}
     $('#bGo').textContent='Seguir';el.classList.add('hide');after()}});
   $('#recGo').onclick=()=>restore(()=>toast('Salida recuperada. Pulsa «Empezar a rodar» o Espacio para seguir.',7000));
   $('#recSave').onclick=()=>restore(()=>{$('#ovStart').classList.add('hide');finish(false)});
@@ -2180,7 +2234,7 @@ async function rideImage(){
   x.strokeStyle='rgba(255,255,255,.25)';x.lineWidth=10;x.beginPath();for(let i=0;i<route.n;i+=3){i?x.lineTo(mx(route.x[i]),mz(route.z[i])):x.moveTo(mx(route.x[i]),mz(route.z[i]))}x.stroke();
   const dn=Math.min(route.n-1,Math.round(S.dist/route.step));x.strokeStyle='#ff5a2b';x.lineWidth=10;x.beginPath();for(let i=0;i<=dn;i+=3){i?x.lineTo(mx(route.x[i]),mz(route.z[i])):x.moveTo(mx(route.x[i]),mz(route.z[i]))}x.stroke();
   // datos
-  const t=Math.floor(S.t),st=[['Distancia',fmt(S.dist/1000,1)+' km'],['Tiempo',`${t/3600|0}:${String((t/60|0)%60).padStart(2,'0')}:${String(t%60).padStart(2,'0')}`],['Desnivel',fmt(S.up)+' m'],['Potencia media',fmt(S.t?S.work/S.t:0)+' W'],['NP · TSS',an.np?`${an.np} W · ${an.tss}`:'–'],['Velocidad media',fmt(S.t?S.dist/S.t*3.6:0,1)+' km/h']];
+  const t=Math.floor(S.t),st=[['Distancia',fmt(S.odo/1000,1)+' km'],['Tiempo',`${t/3600|0}:${String((t/60|0)%60).padStart(2,'0')}:${String(t%60).padStart(2,'0')}`],['Desnivel',fmt(S.up)+' m'],['Potencia media',fmt(S.t?S.work/S.t:0)+' W'],['NP · TSS',an.np?`${an.np} W · ${an.tss}`:'–'],['Velocidad media',fmt(S.t?S.dist/S.t*3.6:0,1)+' km/h']];
   st.forEach(([k,v],i)=>{const cw=(W-2*pad)/3,cx=pad+(i%3)*cw,cy=760+Math.floor(i/3)*130;x.fillStyle='#9fb3a8';x.font='28px Barlow,sans-serif';x.fillText(k,cx,cy);x.fillStyle='#fff';let fs=60;x.font=`800 ${fs}px "Barlow Condensed",sans-serif`;while(x.measureText(v).width>cw-24&&fs>30){fs-=4;x.font=`800 ${fs}px "Barlow Condensed",sans-serif`}x.fillText(v,cx,cy+60)});
   // perfil con firme
   const py=1040,ph=170,lo=route.minE,hi=Math.max(route.maxE,lo+30);
@@ -2209,7 +2263,7 @@ async function libSave(obj,r){
     await dbPut('routes',{key,name:r.name,src:obj.src||(old&&old.src)||'archivo',km:r.total/1000,up:r.up,climbs:r.climbs.length,surf:r.surfOK?surfRLE(r.surf):(old&&old.surf)||null,places:r.places||(old&&old.places)||null,pts:obj.pts.map(p=>[+p.lat.toFixed(6),+p.lon.toFixed(6),isFinite(p.ele)?Math.round(p.ele*10)/10:null]),added:old?old.added:Date.now(),used:Date.now(),rides:old?old.rides||0:0})}catch(e){console.warn('lib',e)}
 }
 async function saveRide(a,complete){
-  try{const rec={date:S.rec.length?S.rec[0].t:Date.now(),route:route.name,rk:routeKey(),km:S.dist/1000,time:S.t,up:S.up,complete,kj:Math.round(S.work/1000),fit:S.rec.length>=30?b64(rideFit()):null,name:actName(),desc:actDesc(),strava:S.uploadedUrl||null,a:a&&{np:a.np,avg:a.avg,tss:a.tss,IF:a.IF,hAvg:a.hAvg,best:a.best},segs:SEG.list.filter(s=>s.done!=null).map(s=>({n:s.c.name,t:s.done,pb:s.isPB})),wk:WK.w?WK.w.name:null};
+  try{const rec={date:S.rec.length?S.rec[0].t:Date.now(),route:route.name,rk:routeKey(route.fwd||route),km:S.odo/1000,time:S.t,up:S.up,complete,kj:Math.round(S.work/1000),fit:S.rec.length>=30?b64(rideFit()):null,name:actName(),desc:actDesc(),strava:S.uploadedUrl||null,a:a&&{np:a.np,avg:a.avg,tss:a.tss,IF:a.IF,hAvg:a.hAvg,best:a.best},segs:SEG.list.filter(s=>s.done!=null).map(s=>({n:s.c.name,t:s.done,pb:s.isPB})),wk:WK.w?WK.w.name:null};
     if(S.rideId){rec.id=S.rideId;const old=await dbGet('rides',S.rideId);if(old&&old.strava&&!rec.strava)rec.strava=old.strava}S.rideId=await dbPut('rides',rec);liveClear();if(S.uploadedUrl&&!rec.strava)rideMark(S.rideId,S.uploadedUrl);
     if(complete){const rt=await dbGet('routes',rec.rk);if(rt){rt.rides=(rt.rides||0)+1;rt.used=Date.now();await dbPut('routes',rt)}}}catch(e){console.warn('ride',e)}
 }
@@ -2268,7 +2322,7 @@ const COMBOS=[];[34,50,53].forEach(c=>[10,11,12,13,14,15,17,19,21,24,27,30,34,40
 function gearLabel(i){const r=GEARS[i];let best=COMBOS[0];for(const c of COMBOS)if(Math.abs(Math.log(c[2]/r))<Math.abs(Math.log(best[2]/r)))best=c;return best[0]+'×'+best[1]}
 function gearOffset(){if(!set.vshift)return 0;return Math.max(-.08,Math.min(.08,.1*Math.log(GEARS[set.gear]/GEARS[11])))}
 function shift(d){if(!set.vshift)return;set.gear=Math.max(0,Math.min(23,set.gear+d));BT.lastSend=0;BT.lastG=null;BT.kickT=performance.now();BT.kickPrev=BT.vsG??null;if(typeof sendGrade==='function')sendGrade(performance.now());saveSet()}
-$('#lnL').onclick=()=>laneMove(-.9);$('#lnR').onclick=()=>laneMove(.9);
+$('#lnL').onclick=()=>laneMove(-.9);$('#lnR').onclick=()=>laneMove(.9);$('#bTurn').onclick=()=>uTurn();
 $('#gDn').onclick=()=>shift(-1);$('#gUp').onclick=()=>shift(1);
 
 /* ---------- power-ups ---------- */
@@ -2297,7 +2351,8 @@ function puPanel(){
 
 /* ---------- flujo ---------- */
 function resetRide(){
-  Object.assign(S,{p3:[],lm:{q:[],sum:0,acc:0,k:0},uploadedUrl:null,rideId:null,dist:0,v:0,run:false,t:0,up:0,lastE:null,work:0,rec:[],lastRec:0,done:false,draft:false,uploaded:false});
+  if(route&&route.fwd){route=route.fwd;drawBases();camInit=false}
+  Object.assign(S,{p3:[],lm:{q:[],sum:0,acc:0,k:0},uploadedUrl:null,rideId:null,dist:0,odo:0,lap:0,v:0,run:false,t:0,up:0,lastE:null,work:0,rec:[],lastRec:0,done:false,draft:false,uploaded:false});
   S.gs=[];camInit=false;$('#bGo').textContent='Empezar';$('#bUp').disabled=false;$('#eStrava').classList.add('hide');makeBots();segReset();ghostLoad();puReset();if(WK.w){WK.t0=0;WK.done=false}
 }
 function loadRoute(obj){
@@ -2326,7 +2381,7 @@ const bump=d=>{if(S.src!=='teclado'){toast('Con el rodillo conectado, la potenci
 $('#pm50').onclick=()=>bump(-50);$('#pm10').onclick=()=>bump(-10);$('#pp10').onclick=()=>bump(10);$('#pp50').onclick=()=>bump(50);
 let wake=null;async function keepAwake(){try{if(navigator.wakeLock&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>wake=null)}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.run)keepAwake()});
-function start(){if(!route)return;keepAwake();if(S.done||S.t>0&&!S.run&&S.dist>=route.total)resetRide();$('#ovStart').classList.add('hide');S.run=true;$('#bGo').textContent='Pausa'}
+function start(){if(!route)return;keepAwake();if(S.done||S.t>0&&!S.run&&S.dist>=route.total&&set.loop===false)resetRide();$('#ovStart').classList.add('hide');S.run=true;$('#bGo').textContent='Pausa'}
 function togglePause(){if(!route){$('#ovStart').classList.remove('hide');return}if(S.done)return;S.run=!S.run;$('#bGo').textContent=S.run?'Pausa':'Seguir';$('#ovStart').classList.add('hide')}
 function finish(complete){
   if(!route)return;
@@ -2334,7 +2389,7 @@ function finish(complete){
   S.run=false;$('#bGo').textContent=complete?'Empezar':'Seguir';
   $('#eTitle').textContent=complete?'¡Ruta completada!':'Salida en pausa';
   $('#bResume').classList.toggle('hide',complete);
-  const t=Math.floor(S.t),items=[['Distancia',fmt(S.dist/1000,1)+' km'],['Tiempo',`${t/3600|0}:${String((t/60|0)%60).padStart(2,'0')}:${String(t%60).padStart(2,'0')}`],['Desnivel +',fmt(S.up)+' m'],['Velocidad media',fmt(S.t?S.dist/S.t*3.6:0,1)+' km/h'],['Potencia media',fmt(S.t?S.work/S.t:0)+' W'],['Trabajo',fmt(S.work/1000)+' kJ']];
+  const t=Math.floor(S.t),items=[['Distancia',fmt(S.odo/1000,1)+' km'],['Tiempo',`${t/3600|0}:${String((t/60|0)%60).padStart(2,'0')}:${String(t%60).padStart(2,'0')}`],['Desnivel +',fmt(S.up)+' m'],['Velocidad media',fmt(S.t?S.dist/S.t*3.6:0,1)+' km/h'],['Potencia media',fmt(S.t?S.work/S.t:0)+' W'],['Trabajo',fmt(S.work/1000)+' kJ']];
   $('#eStats').innerHTML=items.map(([a,b])=>`<div><small>${a}</small><span class="num">${b}</span></div>`).join('');
   let ghostMsg='';
   if(complete){if(!GH.data||S.t<GH.data.t){ghostMsg=GH.data?`¡Nuevo mejor tiempo en esta ruta! Antes: ${tfmt(GH.data.t)}`:'Tiempo guardado: la próxima vez correrás contra tu fantasma.';lsSet(ghostKey(),{t:S.t,d:S.gs,date:Date.now()})}else ghostMsg=`Tu mejor tiempo en esta ruta sigue siendo ${tfmt(GH.data.t)} (+${tfmt(S.t-GH.data.t)}).`}
@@ -2367,7 +2422,7 @@ const drop=$('#drop');
 ['dragleave','drop'].forEach(t=>addEventListener(t,e=>{e.preventDefault();drop.classList.remove('on')}));
 addEventListener('drop',e=>{const f=e.dataTransfer&&e.dataTransfer.files[0];if(f)readFile(f)});
 $('#bSet').onclick=()=>{$('#ftpEst').classList.add('hide');
-  $('#sRider').value=set.rider;$('#sFtp').value=set.ftp;$('#sBikeT').value=BIKE_OLD[set.bikeT]||set.bikeT;$('#sWheelT').value=set.wheelT;$('#sHrMax').value=set.hrmax||'';$('#sTyreQ').value=set.tyreQ||'serie';bikeUI(+set.tyreW,+set.tyreP);$('#sVshift').checked=set.vshift;$('#sShiftM').value=set.shiftMode||'cog';$('#sPace').value=set.pace;$('#sPups').checked=set.pups;garNote();$('#sPsm').value=String(set.psm??3);$('#sTod').value=set.tod||'auto';$('#sWx').value=set.wx||'despejado';$('#sDiff').value=set.diff;$('#sDiffV').textContent=set.diff+' %';$('#sRing').value=String(set.ring||50);$('#sClickMap').value=set.clickMap||'bajar';$('#sAutoW').checked=set.autoWheel!==false;$('#sLane').value=String(set.lane);
+  $('#sRider').value=set.rider;$('#sFtp').value=set.ftp;$('#sBikeT').value=BIKE_OLD[set.bikeT]||set.bikeT;$('#sWheelT').value=set.wheelT;$('#sHrMax').value=set.hrmax||'';$('#sTyreQ').value=set.tyreQ||'serie';bikeUI(+set.tyreW,+set.tyreP);$('#sVshift').checked=set.vshift;$('#sShiftM').value=set.shiftMode||'cog';$('#sPace').value=set.pace;$('#sPups').checked=set.pups;garNote();$('#sPsm').value=String(set.psm??3);$('#sTod').value=set.tod||'auto';$('#sWx').value=set.wx||'despejado';$('#sDiff').value=set.diff;$('#sDiffV').textContent=set.diff+' %';$('#sRing').value=String(set.ring||50);$('#sClickMap').value=set.clickMap||'bajar';$('#sAutoW').checked=set.autoWheel!==false;$('#sLoop').checked=set.loop!==false;$('#sContra').value=String(set.contra??5);$('#sLane').value=String(set.lane);
   $('#sQual').value=String(set.quality);$('#sView').value=set.view;$('#gpuInfo').textContent=`Gráfica: ${GPU||'sin 3D'}${SOFT?' (sin tarjeta gráfica)':''} · vista ${MODE2D?'ligera':'3D'} · ${Math.round(fpsNow)} fps · calidad ${QN[Q.lv]}`;$('#sFixed').value=set.fixed;$('#sPelo').value=String(set.pelo??2);$('#sOthers').value=set.others;$('#sAuto').checked=set.autoUp;$('#sGhost').checked=set.ghost;$('#sName').value=set.actName;$('#ovSet').classList.remove('hide');
 };
 $('#sDiff').oninput=e=>$('#sDiffV').textContent=e.target.value+' %';
@@ -2391,7 +2446,7 @@ function garNote(){
 $('#sTyreW').onchange=$('#sTyreQ').onchange=$('#sWheelT').onchange=garNote;$('#sTyreP').oninput=garNote;
 $('#bSetOk').onclick=()=>{
   const rv=+$('#sRider').value;if(rv>=30&&rv<=150)set.rider=rv;const fv=+$('#sFtp').value;if(fv>=80&&fv<=500)set.ftp=Math.round(fv);const gb=JSON.stringify(gear());set.bikeT=$('#sBikeT').value;set.wheelT=$('#sWheelT').value;set.tyreW=+$('#sTyreW').value;set.tyreQ=$('#sTyreQ').value;set.tyreP=Math.max(0,Math.min(10,+$('#sTyreP').value||0));const hm=+$('#sHrMax').value;set.hrmax=hm>=120&&hm<=230?Math.round(hm):0;if(gb!==JSON.stringify(gear()))rebuildMe();set.vshift=$('#sVshift').checked;set.shiftMode=$('#sShiftM').value;set.pace=$('#sPace').value;set.pups=$('#sPups').checked;
-  set.psm=+$('#sPsm').value;set.tod=$('#sTod').value;set.wx=$('#sWx').value;applyAmb();set.diff=+$('#sDiff').value;set.ring=+$('#sRing').value||50;set.clickMap=$('#sClickMap').value;set.autoWheel=$('#sAutoW').checked;set.lane=+$('#sLane').value;
+  set.psm=+$('#sPsm').value;set.tod=$('#sTod').value;set.wx=$('#sWx').value;applyAmb();set.diff=+$('#sDiff').value;set.ring=+$('#sRing').value||50;set.clickMap=$('#sClickMap').value;set.loop=$('#sLoop').checked;set.contra=+$('#sContra').value;set.autoWheel=$('#sAutoW').checked;set.lane=+$('#sLane').value;
   const ws=parseWatts($('#sFixed').value);set.fixed=ws.join(', ');set.others=Math.max(0,Math.min(30,Math.round(+$('#sOthers').value||0)));set.pelo=Math.max(0,Math.min(4,+$('#sPelo').value||0));
   const nv=$('#sView').value;if(nv!==set.view){set.view=nv;toast('El cambio de vista se aplica al recargar la página (Cmd+R).',6000)}set.autoUp=$('#sAuto').checked;const ng=$('#sGhost').checked;if(ng!==set.ghost){set.ghost=ng;if(S.t===0)ghostLoad()}set.quality=$('#sQual').value;if(set.quality!=='auto')setQuality(+set.quality);set.actName=$('#sName').value.trim().slice(0,120);
   saveSet();BT.lastG=null;$('#ovSet').classList.add('hide');
@@ -2404,6 +2459,7 @@ addEventListener('keydown',e=>{
   else if(e.key==='c'||e.key==='C')$('#bCam').click();
   else if(e.key==='z'||e.key==='Z')shift(-1);else if(e.key==='x'||e.key==='X')shift(1);
   else if(e.key==='p'||e.key==='P')puUse();
+  else if(e.key==='u'||e.key==='U')uTurn();
   else if(e.key==='ArrowLeft'){e.preventDefault();laneMove(-.9)}else if(e.key==='ArrowRight'){e.preventDefault();laneMove(.9)}
 });
 if(!navigator.bluetooth){const b=$('#bt');b.textContent='Este navegador no tiene Bluetooth web: puedes rodar con el teclado (↑ ↓). Para el rodillo, abre el simulador en Google Chrome o Edge.';b.classList.remove('hide')}
@@ -2510,6 +2566,7 @@ function draw2D(dt){
   const pr=(d,lane)=>{const fi=d/st,i=Math.floor(fi),a=map2[i-i0],b=map2[i+1-i0];if(!a||!b)return null;const t=fi-i,s=a.s+(b.s-a.s)*t;return{x:a.sx+(b.sx-a.sx)*t+lane*s,y:a.sy+(b.sy-a.sy)*t,s,fw:a.fw+(b.fw-a.fw)*t,clip:a.clip}};
   const labOK=new Set(bots.filter(b=>!b.done&&!b.nolab&&b.d>S.dist-2).sort((a,b)=>a.d-b.d).slice(0,4));
   for(const b of bots){if(b.done||Math.abs(b.d-S.dist)>Q.bots)continue;const q=pr(b.d,b.lane);if(q&&q.fw>1&&q.y<=q.clip+2)spr.push({fw:q.fw,k:1,x:q.x,y:q.y,s:q.s,col:hex(b.col),cr:b.crank,sk:b.m.skin2,hm:b.m.helm2,lab:Q.labels&&labOK.has(b)&&q.fw<70?(b.flat>S.t?`${b.n} · ¡pinchazo!`:`${b.n} · ${Math.round(b.P)} W`):''})}
+  for(const o of ONC){if(Math.abs(o.d-S.dist)>Q.bots)continue;const q=pr(o.d,o.lane);if(q&&q.fw>1&&q.y<=q.clip+2)spr.push({fw:q.fw,k:1,x:q.x,y:q.y,s:q.s,col:hex(o.col),cr:o.crank,sk:o.m.skin2,hm:o.m.helm2,lab:''})}
   const pmax=S.dist+Math.min(Q.far*.35,700);
   for(const o of props2){if(o.d<S.dist-12)continue;if(o.d>pmax)break;if(o.k==='rock')continue;const q=pr(o.d,o.lat||0);if(!q||q.fw<1.5||q.y>q.clip+2)continue;spr.push({fw:q.fw,k:o.k==='house'?2:o.k==='km'?3:4,x:q.x,y:q.y,s:q.s,o})}
   if(GH.data){const gd=ghostD();if(Math.abs(gd-S.dist)<Q.bots){const q=pr(gd,set.lane-1.1);if(q&&q.fw>1&&q.y<=q.clip+2)spr.push({fw:q.fw,k:1,x:q.x,y:q.y,s:q.s,col:'#ffffff',cr:S.crank+1,lab:q.fw<70?'Tu mejor tiempo':'',ghost:1})}}
@@ -2558,7 +2615,7 @@ function frame(now){
   if(now-labT>1000){labT=now;bots.forEach(b=>{if(b.m.g.visible&&b.lab.visible)drawLabel(b)})}
   if(renderer)renderer.render(scene,cam);
 }
-window.__rodillo={get scene(){return scene},rideFit,b64,rideImage,sendGrade,props:()=>props2,clickMsg,liveSave,zwoToText,loadHTML,WK,GEARS,get BT(){return BT},S,set,ST,get route(){return route},get bots(){return bots},loadRoute,demoGPX,start,physics,updateScene,tcx,at,finish,uploadStrava,stravaStatus};
+window.__rodillo={uTurn,lapDone,get ONC(){return ONC},me:()=>me,get scene(){return scene},rideFit,b64,rideImage,sendGrade,props:()=>props2,clickMsg,liveSave,zwoToText,loadHTML,WK,GEARS,get BT(){return BT},S,set,ST,get route(){return route},get bots(){return bots},loadRoute,demoGPX,start,physics,updateScene,tcx,at,finish,uploadStrava,stravaStatus};
 requestAnimationFrame(frame);
 }
 </script>
