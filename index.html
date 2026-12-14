@@ -610,6 +610,7 @@ function buildSide(r){
       if(hit){o.setMatrixAt(j,zero);ch=true}}
     if(ch)o.instanceMatrix.needsUpdate=true});
   world.add(sideGrp);
+  rebuildRails(r);
 }
 /* ---------- mundo real de OpenStreetMap: edificios, cultivos y monumentos ---------- */
 // OpenStreetMap (Overpass) a veces está saturado: se prueba en varios servidores y se reintenta con esperas
@@ -1236,16 +1237,30 @@ function buildTrees(r,T,grp){
   }
 }
 // quitamiedos donde la carretera va por encima del terreno (terraplenes, curvas de montaña)
-function buildRails(r,T,grp){
-  const runs=[];
-  for(const s of[-1,1]){let st=-1;
+// huecos en vallas e hitos donde entra una carretera o calle real (por cada lado)
+function sideGaps(r){
+  const gap=[new Uint8Array(r.n),new Uint8Array(r.n)];if(!r.side||!r.side.length)return gap;const near=routeNearFn(r);
+  for(const sd of r.side){const px=sd.p[0],pz=sd.p[1],[dd,i]=near(px,pz,30);if(dd>30)continue;
+    const a=Math.max(0,i-1),b=Math.min(r.n-1,i+1);let hx=r.x[b]-r.x[a],hz=r.z[b]-r.z[a];const hl=Math.hypot(hx,hz)||1;hx/=hl;hz/=hl;
+    const sgn=((px-r.x[i])*-hz+(pz-r.z[i])*hx)>=0?1:0;
+    // ángulo con la ruta: si entra muy de lado el hueco es más largo
+    const qx=sd.p[2]-px,qz=sd.p[3]-pz,ql=Math.hypot(qx,qz)||1,sn=Math.max(.35,Math.abs((qx*-hz+qz*hx)/ql)),half=(sd.w/2+3.5)/sn,k=Math.ceil(half/r.step);
+    gap[sgn].fill(1,Math.max(0,i-k),Math.min(r.n,i+k+1))}
+  return gap;
+}
+let railGrp=null;
+function rebuildRails(r){if(!world||!terrain||MODE2D||route!==r)return;if(railGrp){const old=new Set();railGrp.traverse(o=>old.add(o));if(railGrp.parent)railGrp.parent.remove(railGrp);railGrp.traverse(o=>{if(o.geometry)o.geometry.dispose()});treeSegs=treeSegs.filter(t=>!t.ms.some(m=>old.has(m)))}buildRails(r,terrain,world)}
+function buildRails(r,T,grp0){
+  const grp=new THREE.Group();railGrp=grp;grp0.add(grp);
+  const GAP=sideGaps(r),runs=[];
+  for(const s of[-1,1]){let st=-1;const gp=GAP[s>0?1:0];
     for(let i=0;i<r.n;i++){const a=Math.max(0,i-1),b=Math.min(r.n-1,i+1);let hx=r.x[b]-r.x[a],hz=r.z[b]-r.z[a];const hl=Math.hypot(hx,hz)||1;hx/=hl;hz/=hl;
-      const x=r.x[i]+(-hz)*7*s,z=r.z[i]+hx*7*s,drop=r.e[i]-T.h(x,z),on=drop>2.2;
+      const x=r.x[i]+(-hz)*7*s,z=r.z[i]+hx*7*s,drop=r.e[i]-T.h(x,z),on=drop>2.2&&!gp[i];
       if(on&&st<0)st=i;if((!on||i===r.n-1)&&st>=0){if((i-st)*r.step>=25)runs.push([s,Math.max(0,st-2),Math.min(r.n-1,i+2)]);st=-1}}}
   // hitos blancos cada 50 m a los dos lados (donde no hay valla): dan sensación de velocidad al pasar
   {const cov=[new Uint8Array(r.n),new Uint8Array(r.n)];for(const [s,i0,i1] of runs)cov[s>0?1:0].fill(1,i0,i1+1);
    const hs=[],st=Math.max(1,Math.round(50/r.step));
-   for(let i=st;i<r.n-1;i+=st)for(const s of[-1,1]){if(cov[s>0?1:0][i])continue;const a=i-1,b=i+1;let hx=r.x[b]-r.x[a],hz=r.z[b]-r.z[a];const hl=Math.hypot(hx,hz)||1;hx/=hl;hz/=hl;
+   for(let i=st;i<r.n-1;i+=st)for(const s of[-1,1]){if(cov[s>0?1:0][i]||GAP[s>0?1:0][i])continue;const a=i-1,b=i+1;let hx=r.x[b]-r.x[a],hz=r.z[b]-r.z[a];const hl=Math.hypot(hx,hz)||1;hx/=hl;hz/=hl;
      const x=r.x[i]-hz*4.25*s,z=r.z[i]+hx*4.25*s;hs.push({x,z,y:Math.min(r.e[i]+.05,T.h(x,z)+.02),d:i*r.step})}
    const hg=new THREE.BoxGeometry(.12,.85,.12);hg.translate(0,.42,0);const bg=new THREE.BoxGeometry(.13,.17,.13);bg.translate(0,.68,0);
    instChunks(hs,hg,new THREE.MeshLambertMaterial({color:0xf4f4f0,emissive:0x222222}),(o,p,sc,E)=>{p.set(o.x,o.y,o.z);sc.set(1,1,1);E.set(0,0,0)},null,grp,700);
