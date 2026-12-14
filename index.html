@@ -21,6 +21,20 @@ a{color:#ffb199}
 .num{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:800;font-variant-numeric:tabular-nums}
 .hide{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* panel de datos compacto en dos planos (arriba lo principal, debajo lo secundario) para dejar libre el centro */
+#hud{display:flex;flex-direction:row;align-items:stretch;gap:12px;min-width:0;max-width:calc(50vw - 95px);padding:8px 12px}
+#hud .r1,#hud .r2{display:flex;flex-direction:row;flex-wrap:wrap;gap:2px 14px;align-items:flex-end}
+#hud .r1{max-width:250px}#hud .r2{border-left:1px solid rgba(255,255,255,.14);padding-left:12px;gap:4px 12px;max-width:260px;align-content:flex-start}
+#hud .big{grid-column:auto}#hud .big .num{font-size:40px}#hud .big .num i{font-size:18px}
+#hud .pw{display:flex;align-items:center;gap:6px}#hud .pill{margin-top:0;font-size:13px;padding:1px 8px}
+#hud .r1 .num{font-size:24px}#hud .r1 .big .num{font-size:40px}
+#hud .r2 .num{font-size:17px}#hud .r2 small{font-size:11px}#hud small{font-size:12px}
+#hud .wide{grid-column:auto}#hud .surfl{font-size:13px}
+#gearw{bottom:198px;padding:3px;gap:4px}#gearw button{min-width:40px;min-height:40px;font-size:21px}#gearw div{min-width:52px}#gearw b{font-size:22px}#bErg{font-size:16px!important;padding:0 8px}
+#pwr{bottom:150px;gap:5px}#pwr button{min-width:46px;min-height:40px;font-size:16px}
+#puw{bottom:252px;max-width:210px;padding:4px 6px 4px 10px}#puw b{font-size:17px}#puw small{font-size:11px}#puUse{padding:6px 10px}
+@media(max-width:760px){#hud .r1 .big .num{font-size:32px}#hud .r1 .num{font-size:20px}#hud{max-width:60vw}}
 </style>
 </head>
 <body>
@@ -106,10 +120,13 @@ textarea{width:100%;background:#0b1410;border:1px solid var(--line);border-radiu
   <button id="bGo" class="pri">Empezar</button>
 </div>
 <div id="hud">
-  <div class="big"><small><span id="srcLbl">Potencia (teclado)</span><span id="draft" class="hide">A rueda</span></small><span class="num"><span id="hP">0</span> <i>W</i></span><span class="pill" id="hWk">– W/kg</span></div>
+  <div class="r1">
+  <div class="big"><small><span id="srcLbl">Potencia (teclado)</span><span id="draft" class="hide">A rueda</span></small><span class="pw"><span class="num"><span id="hP">0</span> <i>W</i></span><span class="pill" id="hWk">– W/kg</span></span></div>
   <div><small>Velocidad</small><span class="num"><span id="hV">0,0</span> <small>km/h</small></span></div>
   <div><small>Cadencia</small><span class="num"><span id="hC">–</span> <small>rpm</small></span></div>
   <div><small>Pulso <b id="hHz"></b></small><span class="num"><span id="hH">–</span> <small>ppm</small></span></div>
+  </div>
+  <div class="r2">
   <div><small>Distancia</small><span class="num"><span id="hD">0,00</span> <small id="hDt">/ 0 km</small></span></div>
   <div><small>Tiempo</small><span class="num" id="hT">0:00:00</span></div>
   <div><small>Desnivel +</small><span class="num"><span id="hA">0</span> <small>m</small></span></div>
@@ -117,7 +134,8 @@ textarea{width:100%;background:#0b1410;border:1px solid var(--line);border-radiu
   <div><small>NP · IF</small><span class="num"><span id="hNP">–</span> <small id="hIF"></small></span></div>
   <div><small>TSS · kJ</small><span class="num"><span id="hTSS">0</span> <small id="hKJ"></small></span></div>
   <div class="wide"><small>Firme · altitud</small><span class="surfl"><i id="hSc"></i><span id="hSf">Asfalto</span> · <span id="hE">0</span> m</span></div>
-  <div id="hGw" class="hide"><small>Fantasma (tu mejor)</small><span class="num" id="hGh">–</span></div>
+  <div id="hGw" class="hide"><small>Fantasma</small><span class="num" id="hGh">–</span></div>
+  </div>
 </div>
 <div id="grade"><span class="num" id="hG">0,0 %</span><small>pendiente</small></div>
 <div id="seg" class="hide" aria-live="polite"></div>
