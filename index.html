@@ -518,7 +518,8 @@ async function fetchSurf(r){
       const ax=Math.floor(Math.min(x1,x2)/C),bx=Math.floor(Math.max(x1,x2)/C),az=Math.floor(Math.min(z1,z2)/C),bz=Math.floor(Math.max(z1,z2)/C);
       if((bx-ax+1)*(bz-az+1)>400)continue;
       for(let gx=ax;gx<=bx;gx++)for(let gz=az;gz<=bz;gz++){const key=gx+','+gz;if(!grid.has(key))grid.set(key,[]);grid.get(key).push(sg)}}}
-  if(!segs)return{surf:null,places};
+  const side=sideRoads(r,js.elements,X);
+  if(!segs)return{surf:null,places,side};
   const k=Math.max(1,Math.round(10/r.step)),m=Math.ceil(r.n/k),cls=new Int8Array(m).fill(-1);
   for(let j=0;j<m;j++){const i=Math.min(r.n-1,j*k),px=r.x[i],pz=r.z[i],a=Math.max(0,i-1),b=Math.min(r.n-1,i+1);let hx=r.x[b]-r.x[a],hz=r.z[b]-r.z[a];const hl=Math.hypot(hx,hz)||1;hx/=hl;hz/=hl;
     let best=1e9,bc=-1;const gx=Math.floor(px/C),gz=Math.floor(pz/C);
@@ -531,14 +532,60 @@ async function fetchSurf(r){
   const win=Math.max(2,Math.round(25/(k*r.step))),out=new Uint8Array(m),cnt=new Int32Array(8);
   for(let j=0;j<m;j++){cnt.fill(0);for(let q2=Math.max(0,j-win);q2<=Math.min(m-1,j+win);q2++)cnt[cls[q2]]++;let bi=0;for(let c=1;c<8;c++)if(cnt[c]>cnt[bi])bi=c;out[j]=bi}
   const surf=new Uint8Array(r.n);for(let i=0;i<r.n;i++)surf[i]=out[Math.min(m-1,Math.round(i/k))];
-  return{surf,places};
+  return{surf,places,side};
+}
+// carreteras y calles reales (OpenStreetMap) que se cruzan con la ruta: tramos de hasta 150 m desde el cruce
+const SIDE_W={motorway:8,trunk:8,primary:7.5,secondary:6.5,tertiary:6,unclassified:5,residential:5,living_street:4.5,service:3.5,track:3,cycleway:2.5,road:5};
+function sideRoads(r,els,X){
+  const RD=routeDistFn(r),out=[];let total=0;
+  for(const w of els){if(!w.geometry||!w.tags)continue;const W=SIDE_W[String(w.tags.highway).replace('_link','')];if(!W)continue;
+    // remuestreo cada 4 m
+    const P=[];for(let k=0;k<w.geometry.length;k++){const [x,z]=X(w.geometry[k].lat,w.geometry[k].lon);
+      if(P.length){const [px,pz]=P[P.length-1],L=Math.hypot(x-px,z-pz),n=Math.floor(L/4);for(let s2=1;s2<=n;s2++)P.push([px+(x-px)*s2/(n+1),pz+(z-pz)*s2/(n+1)])}P.push([x,z])}
+    if(P.length<3)continue;const D=P.map(([x,z])=>RD(x,z,40)),on=D.map(d=>d<6);
+    if(!on.some(v=>v)||on.every(v=>v))continue; // no toca la ruta, o es la propia ruta
+    // tramos que salen de un cruce con la ruta
+    const take=(i0,dir)=>{const pts=[];let acc=0;for(let i=i0;i>=0&&i<P.length;i+=dir){if(i!==i0)acc+=Math.hypot(P[i][0]-P[i-dir][0],P[i][1]-P[i-dir][1]);if(acc>150||(i!==i0&&on[i]))break;if(D[i]>=W/2+3.2||pts.length)pts.push(P[i])}return pts};
+    for(let i=0;i<P.length;i++){if(!on[i])continue;
+      if(i+1<P.length&&!on[i+1]){const t=take(i,1);if(t.length>=3){out.push({w:W,c:surfClass(w.tags),p:t.flat().map(v=>Math.round(v*10)/10)});total+=t.length}}
+      if(i>0&&!on[i-1]){const t=take(i,-1);if(t.length>=3){out.push({w:W,c:surfClass(w.tags),p:t.flat().map(v=>Math.round(v*10)/10)});total+=t.length}}
+      if(total>60000)break}
+  }
+  return out;
+}
+let sideGrp=null;
+function buildSide(r){
+  if(!world||!terrain)return;if(sideGrp){world.remove(sideGrp);sideGrp.traverse(o=>{if(o.geometry)o.geometry.dispose()})}
+  sideGrp=new THREE.Group();if(!r.side||!r.side.length){world.add(sideGrp);return}
+  const T=terrain,near=routeNearFn(r),mats={},segs=[];
+  for(const sd of r.side){const n=sd.p.length/2;if(n<2)continue;
+    const pos=new Float32Array(n*6),uv=new Float32Array(n*4),idx=new Uint32Array((n-1)*6);let acc=0;
+    const [d0,i0]=near(sd.p[0],sd.p[1],40),eJ=r.e[i0];
+    for(let k=0;k<n;k++){const x=sd.p[k*2],z=sd.p[k*2+1],a=Math.max(0,k-1),b=Math.min(n-1,k+1);let hx=sd.p[b*2]-sd.p[a*2],hz=sd.p[b*2+1]-sd.p[a*2+1];const hl=Math.hypot(hx,hz)||1;hx/=hl;hz/=hl;
+      if(k)acc+=Math.hypot(x-sd.p[k*2-2],z-sd.p[k*2-1]);const rx=-hz*sd.w/2,rz=hx*sd.w/2;
+      const tg=Math.max(T.h(x,z),T.h(x+rx,z+rz),T.h(x-rx,z-rz))+.09,bl=Math.min(1,acc/25),y=(eJ+.06)*(1-bl)+tg*bl;
+      pos.set([x+rx,y,z+rz,x-rx,y,z-rz],k*6);uv.set([0,acc/10,1,acc/10],k*4);segs.push([x,z,sd.w/2+2])}
+    for(let i=0;i<n-1;i++){const a=i*2;idx.set([a,a+1,a+2,a+1,a+3,a+2],i*6)}
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.setIndex(new THREE.BufferAttribute(idx,1));g.computeVertexNormals();
+    const mt=mats[sd.c]||(mats[sd.c]=new THREE.MeshLambertMaterial({map:surfTex(sd.c),side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}));
+    const m=new THREE.Mesh(g,mt);m.receiveShadow=true;sideGrp.add(m)}
+  // fuera los árboles y matorrales que caen encima de esas carreteras
+  const C=20,grid=new Map();for(const q of segs){const k=Math.floor(q[0]/C)+','+Math.floor(q[1]/C);let a=grid.get(k);if(!a)grid.set(k,a=[]);a.push(q)}
+  const m4=new THREE.Matrix4(),v=new THREE.Vector3(),zero=new THREE.Matrix4().makeScale(0,0,0);
+  world.traverse(o=>{if(!o.isInstancedMesh||!o.material||!o.material.vertexColors)return;let ch=false;
+    for(let j=0;j<o.count;j++){o.getMatrixAt(j,m4);v.setFromMatrixPosition(m4);const gx=Math.floor(v.x/C),gz=Math.floor(v.z/C);let hit=false;
+      for(let u=-1;u<=1&&!hit;u++)for(let w2=-1;w2<=1&&!hit;w2++){const a=grid.get((gx+u)+','+(gz+w2));if(a)for(const q of a)if(Math.hypot(q[0]-v.x,q[1]-v.z)<q[2]+1.5){hit=true;break}}
+      if(hit){o.setMatrixAt(j,zero);ch=true}}
+    if(ch)o.instanceMatrix.needsUpdate=true});
+  world.add(sideGrp);
 }
 function surfLater(r,obj,round=0){
   fetchSurf(r).catch(e=>{console.warn(e);return null}).then(res=>{
     if(route!==r)return;
-    if(!res||(!res.surf&&!res.places)){
+    if(!res||(!res.surf&&!res.places&&!res.side)){
       if(round<2){setTimeout(()=>{if(route===r)surfLater(r,obj,round+1)},[30000,90000][round]);return}
       $('#rNote').textContent=$('#rNote').textContent.replace('buscando el firme del camino en OpenStreetMap…','firme del camino: OpenStreetMap no ha respondido, se rueda como asfalto (se volverá a intentar la próxima vez)');return}
+    if(res.side){r.side=res.side;if(!MODE2D&&world)buildSide(r)}
     if(res.places&&res.places.length){r.places=res.places;townsCompute(r);if(!MODE2D&&world)buildTown(r);else if(MODE2D)prep2D(r)}
     if(res.surf){r.surf=res.surf;r.surfOK=true;if(!MODE2D&&world)buildRoad(r);else if(MODE2D)prep2D(r)}
     $('#rNote').textContent=$('#rNote').textContent.replace(' · buscando el firme del camino en OpenStreetMap…','');
@@ -996,7 +1043,7 @@ async function buildWorld(r){
   const ws=3+terrain.cell*.08,sd=2.2+terrain.cell*.035,skm=new THREE.MeshLambertMaterial({color:0x76a046,map:getGrassTex(),side:THREE.DoubleSide});
   const flat=g=>{const n=g.attributes.normal,u=g.attributes.uv;for(let i=0;i<n.count;i++){n.setXYZ(i,0,1,0);u.setX(i,u.getX(i)*ws/7)}return g};
   const sl=new THREE.Mesh(flat(ribbon(r,-3.6-ws,-3.6,-sd,.1,7)),skm),sr=new THREE.Mesh(flat(ribbon(r,3.6,3.6+ws,.1,-sd,7)),skm);sl.receiveShadow=sr.receiveShadow=true;grp.add(sl,sr);
-  buildTrees(r,terrain,grp);buildRails(r,terrain,grp);if(r.towns&&r.towns.length)setTimeout(()=>{if(route===r)buildTown(r)},0);
+  buildTrees(r,terrain,grp);buildRails(r,terrain,grp);if(r.towns&&r.towns.length)setTimeout(()=>{if(route===r)buildTown(r)},0);if(r.side)setTimeout(()=>{if(route===r)buildSide(r)},0);
   buildProps(r,terrain,grp);
   arch(r,8,'SALIDA',grp);arch(r,r.total-2,'META',grp);
   scene.add(grp);world=grp;
@@ -2126,7 +2173,7 @@ async function liveOffer(){
   const rt=await dbGet('routes',L.rk).catch(()=>null);if(!rt){liveClear();return}
   const el=$('#recov');el.classList.remove('hide');
   el.innerHTML=`<b>Tienes una salida sin terminar</b><br>${esc(L.name)} · ${fmt((L.st.odo??L.st.dist)/1000,1)} km · ${tfmt(L.st.t)} · guardada ${new Date(L.saved).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short'})}<div class="row"><button class="pri" id="recGo">Recuperarla y seguir</button><button id="recSave">Guardarla como terminada</button><button id="recNo">Descartar</button></div>`;
-  const restore=after=>loadRoute({name:rt.name,src:rt.src,surf:rt.surf,places:rt.places,pts:rt.pts.map(q=>({lat:q[0],lon:q[1],ele:q[2]==null?NaN:q[2]})),after:()=>{
+  const restore=after=>loadRoute({name:rt.name,src:rt.src,surf:rt.surf,places:rt.places,side:rt.side,pts:rt.pts.map(q=>({lat:q[0],lon:q[1],ele:q[2]==null?NaN:q[2]})),after:()=>{
     if(L.rev)uTurn(true);Object.assign(S,L.st,{run:false,lastRec:0,rideId:null});if(S.odo==null)S.odo=S.dist;if(L.wk){WK.w=L.wk.w;WK.t0=L.wk.t0;WK.done=L.wk.done}
     $('#bGo').textContent='Seguir';el.classList.add('hide');after()}});
   $('#recGo').onclick=()=>restore(()=>toast('Salida recuperada. Pulsa «Empezar a rodar» o Espacio para seguir.',7000));
@@ -2335,7 +2382,7 @@ const dbPut=(st,v)=>dbReq(st,'readwrite',o=>o.put(v)),dbGet=(st,k)=>dbReq(st,'re
 async function libSave(obj,r){
   if(obj.demo)return;
   try{const key=routeKey(),old=await dbGet('routes',key);
-    await dbPut('routes',{key,name:r.name,src:obj.src||(old&&old.src)||'archivo',km:r.total/1000,up:r.up,climbs:r.climbs.length,surf:r.surfOK?surfRLE(r.surf):(old&&old.surf)||null,places:r.places||(old&&old.places)||null,pts:obj.pts.map(p=>[+p.lat.toFixed(6),+p.lon.toFixed(6),isFinite(p.ele)?Math.round(p.ele*10)/10:null]),added:old?old.added:Date.now(),used:Date.now(),rides:old?old.rides||0:0})}catch(e){console.warn('lib',e)}
+    await dbPut('routes',{key,name:r.name,src:obj.src||(old&&old.src)||'archivo',km:r.total/1000,up:r.up,climbs:r.climbs.length,surf:r.surfOK?surfRLE(r.surf):(old&&old.surf)||null,places:r.places||(old&&old.places)||null,side:r.side||(old&&old.side)||null,pts:obj.pts.map(p=>[+p.lat.toFixed(6),+p.lon.toFixed(6),isFinite(p.ele)?Math.round(p.ele*10)/10:null]),added:old?old.added:Date.now(),used:Date.now(),rides:old?old.rides||0:0})}catch(e){console.warn('lib',e)}
 }
 async function saveRide(a,complete){
   try{const rec={date:S.rec.length?S.rec[0].t:Date.now(),route:route.name,rk:routeKey(route.fwd||route),km:S.odo/1000,time:S.t,up:S.up,complete,kj:Math.round(S.work/1000),fit:S.rec.length>=30?b64(rideFit()):null,name:actName(),desc:actDesc(),strava:S.uploadedUrl||null,a:a&&{np:a.np,avg:a.avg,tss:a.tss,IF:a.IF,hAvg:a.hAvg,best:a.best},segs:SEG.list.filter(s=>s.done!=null).map(s=>({n:s.c.name,t:s.done,pb:s.isPB})),wk:WK.w?WK.w.name:null};
@@ -2350,7 +2397,7 @@ async function libRender(){
     if(libTab==='lib'){
       const rs=(await dbAll('routes')).sort((a,b)=>b.used-a.used);
       B.innerHTML=rs.length?rs.map(r=>{const g=lsGet('r3d_ghost_'+r.key);return `<div class="li"><div><b>${esc(r.name)}</b><small>${fmt(r.km,1)} km · ${fmt(r.up)} m+ · ${r.climbs} segmento${r.climbs===1?'':'s'}${r.rides?` · ${r.rides} vez${r.rides===1?'':'es'}`:''}${g?` · mejor ${tfmt(g.t)}`:''}${r.src==='strava'?' · de Strava':''}</small></div><div class="acts"><button class="pri" data-go="${esc(r.key)}">Rodar</button><button data-del="${esc(r.key)}" aria-label="Borrar ruta">Borrar</button></div></div>`}).join(''):'<p class="note">Aún no hay rutas guardadas. Cada ruta que cargues se guarda aquí, en este dispositivo.</p>';
-      B.querySelectorAll('[data-go]').forEach(b=>b.onclick=async()=>{const r=await dbGet('routes',b.dataset.go);if(!r)return;$('#ovLib').classList.add('hide');loadRoute({name:r.name,src:r.src,surf:r.surf,places:r.places,pts:r.pts.map(q=>({lat:q[0],lon:q[1],ele:q[2]==null?NaN:q[2]}))})});
+      B.querySelectorAll('[data-go]').forEach(b=>b.onclick=async()=>{const r=await dbGet('routes',b.dataset.go);if(!r)return;$('#ovLib').classList.add('hide');loadRoute({name:r.name,src:r.src,surf:r.surf,places:r.places,side:r.side,pts:r.pts.map(q=>({lat:q[0],lon:q[1],ele:q[2]==null?NaN:q[2]}))})});
       B.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{await dbDel('routes',b.dataset.del);libRender()});
     }else if(libTab==='his'){
       const all=(await dbAll('rides')).sort((a,b)=>b.date-a.date),rs=all.slice(0,100);
@@ -2436,7 +2483,7 @@ function loadRoute(obj){
     toast(MODE2D?'Preparando la ruta…':'Generando el mundo 3D (descargando el relieve real)…',4000);
     setTimeout(async()=>{
       try{
-        if(obj.surf)r.surf=surfUnRLE(obj.surf,r.n);if(obj.places){r.places=obj.places;townsCompute(r)}
+        if(obj.surf)r.surf=surfUnRLE(obj.surf,r.n);if(obj.places){r.places=obj.places;townsCompute(r)}if(obj.side)r.side=obj.side;
         r.surfOK=!!r.surf;
         route=r;r.demo=!!obj.demo;if(MODE2D)prep2D(r);else await buildWorld(r);resetRide();me.g.visible=true;drawBases();drawList();
         libSave(obj,r);
@@ -2444,7 +2491,7 @@ function loadRoute(obj){
         $('#rName').textContent=r.name;$('#rKm').textContent=fmt(r.total/1000,1);$('#rUp').textContent=fmt(r.up);$('#rMax').textContent=fmt(r.gmax*100,1);
         const extra=[];if(r.climbs.length)extra.push(`${r.climbs.length===1?'1 subida cronometrada':r.climbs.length+' subidas cronometradas'} (segmentos)`);if(GH.data)extra.push(`tu mejor tiempo en esta ruta: ${tfmt(GH.data.t)}`);
         if(!MODE2D)extra.push(r.realTerrain?'relieve real del terreno':'relieve aproximado (no se pudo descargar el real)');
-        if((!r.surfOK||!obj.places)&&!obj.demo){extra.push('buscando el firme del camino en OpenStreetMap…');surfLater(r,obj)}
+        if((!r.surfOK||!obj.places||!obj.side)&&!obj.demo){extra.push('buscando el firme del camino en OpenStreetMap…');surfLater(r,obj)}
         $('#rNote').textContent=(r.noEle?'Esta ruta no trae altitud, así que será llana. Expórtala con elevación (Strava y Komoot la incluyen).':'Altimetría suavizada para quitar el ruido del GPS.')+(extra.length?' · '+extra.join(' · '):'');
         const sh=surfHTML(r);$('#rSurf').innerHTML=sh?'<small class="note">Firme del camino (OpenStreetMap)</small>'+sh:'';$('#rSurf').classList.toggle('hide',!sh);
         $('#rInfo').classList.remove('hide');$('#ovStart').classList.remove('hide');loadErr('');
