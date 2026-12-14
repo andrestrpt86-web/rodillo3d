@@ -82,6 +82,7 @@ a{color:#ffb199}
 .g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
 #rSurf .bar{display:flex;height:12px;border-radius:6px;overflow:hidden;margin:8px 0 4px}#rSurf .bar i{display:block;height:100%}
 #rSurf .lg{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:13px;color:var(--mute)}#rSurf .lg span::before{content:'';display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;background:var(--c)}
+.btst{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin-top:6px}.btst .ok{color:#46d98a;font-weight:700}
 #wkc{width:100%;height:54px;display:block;margin-top:6px;border-radius:6px;background:rgba(255,255,255,.05)}
 textarea{width:100%;background:#0b1410;border:1px solid var(--line);border-radius:8px;padding:8px;font:15px/1.4 ui-monospace,Menlo,monospace;color:var(--ink)}
 @media(max-width:760px){#wk{width:220px}#seg{top:auto;bottom:170px}}
@@ -182,7 +183,8 @@ code{background:#0b1410;padding:1px 5px;border-radius:5px}
       </div>
       <div id="rSurf" class="hide"></div>
       <p class="note" id="rNote"></p>
-      <div class="row"><button class="pri" id="bStart">Empezar a rodar</button><button id="bTrainer2">Conectar rodillo</button><button id="bHr2">Pulsómetro</button><button id="bClick2">Zwift Click</button></div>
+      <div class="row"><button class="pri" id="bStart">Empezar a rodar</button><button id="bAll">Conectar todo</button><button id="bTrainer2">Conectar rodillo</button><button id="bHr2">Pulsómetro</button><button id="bClick2">Zwift Click</button></div>
+      <div id="btSt" class="btst"></div>
     </div>
     <div id="bt" class="hide"></div>
   </div>
@@ -494,14 +496,16 @@ async function fetchSurf(r){
   const stride=Math.max(1,Math.round(Math.max(60,r.total/1200)/r.step)),cs=[];
   for(let i=0;i<r.n;i+=stride)cs.push(r.lat[i].toFixed(5),r.lon[i].toFixed(5));
   cs.push(r.lat[r.n-1].toFixed(5),r.lon[r.n-1].toFixed(5));
-  const q=`[out:json][timeout:60];way(around:25,${cs.join(',')})[highway];out tags geom qt;`;
+  const st2=Math.max(stride,Math.round(400/r.step)),cs2=[];for(let i=0;i<r.n;i+=st2)cs2.push(r.lat[i].toFixed(4),r.lon[i].toFixed(4));
+  const q=`[out:json][timeout:60];way(around:25,${cs.join(',')})[highway];out tags geom qt;node(around:2500,${cs2.join(',')})[place~"^(city|town|village|hamlet|suburb)$"][name];out qt;`;
   let js=null;
-  for(const ep of['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
-    const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),90000);
+  for(const ep of['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter']){
+    const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),70000);
     try{const res=await fetch(ep,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ctl.signal});if(res.ok){js=await res.json();clearTimeout(to);break}}catch(e){console.warn('overpass',ep,e)}
     clearTimeout(to);
   }
   if(!js||!js.elements)return null;
+  const places=js.elements.filter(e=>e.type==='node'&&e.tags&&e.tags.name).map(e=>({name:e.tags.name,type:e.tags.place,lat:e.lat,lon:e.lon}));
   const C=50,grid=new Map(),X=(la,lo)=>[(lo-r.lon0)*r.kx,-(la-r.lat0)*r.kz];let segs=0;
   for(const w of js.elements){if(!w.geometry||!w.tags)continue;const cl=surfClass(w.tags);
     for(let k=1;k<w.geometry.length;k++){const [x1,z1]=X(w.geometry[k-1].lat,w.geometry[k-1].lon),[x2,z2]=X(w.geometry[k].lat,w.geometry[k].lon);
@@ -509,7 +513,7 @@ async function fetchSurf(r){
       const ax=Math.floor(Math.min(x1,x2)/C),bx=Math.floor(Math.max(x1,x2)/C),az=Math.floor(Math.min(z1,z2)/C),bz=Math.floor(Math.max(z1,z2)/C);
       if((bx-ax+1)*(bz-az+1)>400)continue;
       for(let gx=ax;gx<=bx;gx++)for(let gz=az;gz<=bz;gz++){const key=gx+','+gz;if(!grid.has(key))grid.set(key,[]);grid.get(key).push(sg)}}}
-  if(!segs)return null;
+  if(!segs)return{surf:null,places};
   const k=Math.max(1,Math.round(10/r.step)),m=Math.ceil(r.n/k),cls=new Int8Array(m).fill(-1);
   for(let j=0;j<m;j++){const i=Math.min(r.n-1,j*k),px=r.x[i],pz=r.z[i],a=Math.max(0,i-1),b=Math.min(r.n-1,i+1);let hx=r.x[b]-r.x[a],hz=r.z[b]-r.z[a];const hl=Math.hypot(hx,hz)||1;hx/=hl;hz/=hl;
     let best=1e9,bc=-1;const gx=Math.floor(px/C),gz=Math.floor(pz/C);
@@ -522,18 +526,76 @@ async function fetchSurf(r){
   const win=Math.max(2,Math.round(25/(k*r.step))),out=new Uint8Array(m),cnt=new Int32Array(8);
   for(let j=0;j<m;j++){cnt.fill(0);for(let q2=Math.max(0,j-win);q2<=Math.min(m-1,j+win);q2++)cnt[cls[q2]]++;let bi=0;for(let c=1;c<8;c++)if(cnt[c]>cnt[bi])bi=c;out[j]=bi}
   const surf=new Uint8Array(r.n);for(let i=0;i<r.n;i++)surf[i]=out[Math.min(m-1,Math.round(i/k))];
-  return surf;
+  return{surf,places};
 }
-function surfLater(r,obj){
-  fetchSurf(r).catch(e=>{console.warn(e);return null}).then(sf=>{
+function surfLater(r,obj,round=0){
+  fetchSurf(r).catch(e=>{console.warn(e);return null}).then(res=>{
     if(route!==r)return;
-    if(!sf){toast('No he podido saber el firme del camino (OpenStreetMap no responde). Se rueda como asfalto.',7000);$('#rNote').textContent=$('#rNote').textContent.replace('buscando el firme del camino en OpenStreetMap…','firme desconocido: todo asfalto');return}
-    r.surf=sf;r.surfOK=true;if(!MODE2D&&world)buildRoad(r);else if(MODE2D)prep2D(r);
+    if(!res||(!res.surf&&!res.places)){
+      if(round<2){setTimeout(()=>{if(route===r)surfLater(r,obj,round+1)},[30000,90000][round]);return}
+      $('#rNote').textContent=$('#rNote').textContent.replace('buscando el firme del camino en OpenStreetMap…','firme del camino: OpenStreetMap no ha respondido, se rueda como asfalto (se volverá a intentar la próxima vez)');return}
+    if(res.places&&res.places.length){r.places=res.places;townsCompute(r);if(!MODE2D&&world)buildTown(r);else if(MODE2D)prep2D(r)}
+    if(res.surf){r.surf=res.surf;r.surfOK=true;if(!MODE2D&&world)buildRoad(r);else if(MODE2D)prep2D(r)}
     $('#rNote').textContent=$('#rNote').textContent.replace(' · buscando el firme del camino en OpenStreetMap…','');
     const sh=surfHTML(r);$('#rSurf').innerHTML=sh?'<small class="note">Firme del camino (OpenStreetMap)</small>'+sh:'';$('#rSurf').classList.toggle('hide',!sh);
-    const pc=surfPct(r);toast('Firme del camino listo: '+pc.slice(0,3).map(x=>SURF[x.i].n.toLowerCase()+' '+fmt(x.p*100)+' %').join(', ')+'.',6000);
+    const pc=surfPct(r),tw=(r.towns||[]).map(t=>t.name);
+    toast((pc?'Firme del camino listo: '+pc.slice(0,3).map(x=>SURF[x.i].n.toLowerCase()+' '+fmt(x.p*100)+' %').join(', ')+'.':'')+(tw.length?` Pasas por ${[...new Set(tw)].slice(0,4).join(', ')}${tw.length>4?'…':''}.`:''),7000);
     if(!r.demo)libSave(obj,r);BT.lastG=null;
   });
+}
+// pueblos que atraviesa la ruta (por cercanía a su punto en OpenStreetMap)
+const PLR={city:2200,town:1200,village:550,suburb:650,hamlet:220};
+function townsCompute(r){
+  const P=(r.places||[]).map(p=>({...p,x:(p.lon-r.lon0)*r.kx,z:-(p.lat-r.lat0)*r.kz,rad:PLR[p.type]||400}));
+  const zone=new Int16Array(r.n).fill(-1);
+  for(let i=0;i<r.n;i+=2){let best=-1,bs=1;P.forEach((p,k)=>{const q=Math.hypot(r.x[i]-p.x,r.z[i]-p.z)/p.rad;if(q<bs){bs=q;best=k}});zone[i]=best;if(i+1<r.n)zone[i+1]=best}
+  const towns=[];let st=0;for(let i=1;i<=r.n;i++)if(i===r.n||zone[i]!==zone[st]){if(zone[st]>=0&&(i-st)*r.step>=120)towns.push({name:P[zone[st]].name,type:P[zone[st]].type,i0:st,i1:i-1});st=i}
+  r.towns=towns;r.urb=new Uint8Array(r.n);towns.forEach((t,k)=>r.urb.fill(k+1,t.i0,t.i1+1));
+}
+function townAt(d){if(!route||!route.urb)return null;const k=route.urb[Math.max(0,Math.min(route.n-1,Math.round(d/route.step)))];return k?route.towns[k-1]:null}
+function townHouses(r,T){
+  const rnd=rng(4321),out=[],RD=routeDistFn(r),cols=[0xf4f1ea,0xfbfaf6,0xeee3cf,0xe7d7b8,0xf6efe2,0xd9c3a0];
+  for(const t of r.towns||[]){const big=t.type==='city'||t.type==='town';
+    for(let i=t.i0;i<=t.i1;i+=Math.max(1,Math.round((big?10:14)/r.step))){
+      const p=at(r,i*r.step);
+      for(const side of[-1,1])for(const row of[0,1]){
+        if(rnd()>(row?(big?.7:.35):.88))continue;
+        const w=7+rnd()*6,dep=7+rnd()*5,off=(row?24+rnd()*12:9.5+rnd()*4)+dep*.25,x=p.x-p.hz*off*side,z=p.z+p.hx*off*side;
+        if(RD(x,z,30)<Math.max(w,dep)*.6+5)continue;
+        const fl=big?2+Math.floor(rnd()*3):1+Math.floor(rnd()*2);
+        out.push({k:'house',d:i*r.step,lat:off*side,x,z,y:T?T.h(x,z):p.e,w,dep,h:fl*3+rnd()*.6,col:cols[Math.floor(rnd()*cols.length)],yaw:Math.atan2(p.hx,p.hz)})}}}
+  return out;
+}
+let townGrp=null;
+function signMat(name,exit){
+  const c=document.createElement('canvas');c.width=512;c.height=192;const x=c.getContext('2d');
+  x.fillStyle='#fff';x.fillRect(0,0,512,192);x.strokeStyle='#c8102e';x.lineWidth=18;x.strokeRect(9,9,494,174);
+  x.fillStyle='#111';let fs=96;x.font=`800 ${fs}px "Barlow Condensed",sans-serif`;while(x.measureText(name.toUpperCase()).width>460&&fs>30){fs-=6;x.font=`800 ${fs}px "Barlow Condensed",sans-serif`}
+  x.textAlign='center';x.textBaseline='middle';x.fillText(name.toUpperCase(),256,100);
+  if(exit){x.strokeStyle='#c8102e';x.lineWidth=16;x.beginPath();x.moveTo(30,170);x.lineTo(482,22);x.stroke()}
+  const t=new THREE.CanvasTexture(c);t.anisotropy=4;return new THREE.MeshBasicMaterial({map:t,side:THREE.DoubleSide});
+}
+function buildTown(r){
+  if(!world)return;if(townGrp){world.remove(townGrp);townGrp.traverse(o=>{if(o.geometry)o.geometry.dispose()})}
+  townGrp=new THREE.Group();if(!r.towns||!r.towns.length){world.add(townGrp);return}
+  const hs=townHouses(r,terrain);houseMeshes(hs,townGrp);
+  const postM=new THREE.MeshLambertMaterial({color:0x9aa1a6}),pg=new THREE.CylinderGeometry(.05,.05,2.4,6);pg.translate(0,1.2,0);
+  for(const t of r.towns)for(const [i,exit] of [[t.i0,false],[t.i1,true]]){
+    const d=i*r.step,p=at(r,d),side=exit?-1:1,x=p.x-p.hz*5.2*side,z=p.z+p.hx*5.2*side,g=new THREE.Group();
+    const pl=new THREE.Mesh(new THREE.PlaneGeometry(2.4,.9),signMat(t.name,exit));pl.position.set(0,2.6,0);g.add(pl,new THREE.Mesh(pg,postM));
+    g.position.set(x,p.e,z);g.rotation.y=Math.atan2(p.hx,p.hz)+(exit?0:Math.PI);townGrp.add(g);treeSegs.push({x,z,r:3,ms:[g],near:700})}
+  // fuera árboles y matorral de las calles
+  const near=routeNearFn(r),m=new THREE.Matrix4(),v=new THREE.Vector3(),zero=new THREE.Matrix4().makeScale(0,0,0);
+  world.traverse(o=>{if(!o.isInstancedMesh||!o.material||!o.material.vertexColors)return;let ch=false;
+    for(let j=0;j<o.count;j++){o.getMatrixAt(j,m);v.setFromMatrixPosition(m);const [dd,ii]=near(v.x,v.z,60);if(dd<60&&r.urb[ii]){o.setMatrixAt(j,zero);ch=true}}
+    if(ch)o.instanceMatrix.needsUpdate=true});
+  world.add(townGrp);
+}
+function routeNearFn(r){
+  const C=25,g=new Map();for(let i=0;i<r.n;i++){const k=Math.floor(r.x[i]/C)+','+Math.floor(r.z[i]/C);let a=g.get(k);if(!a)g.set(k,a=[]);a.push(i)}
+  return(x,z,lim=60)=>{const gx=Math.floor(x/C),gz=Math.floor(z/C),rr=Math.ceil(lim/C);let best=1e9,bi=0;
+    for(let u=-rr;u<=rr;u++)for(let v=-rr;v<=rr;v++){const a=g.get((gx+u)+','+(gz+v));if(!a)continue;for(const i of a){const d=Math.hypot(r.x[i]-x,r.z[i]-z);if(d<best){best=d;bi=i}}}
+    return[best,bi]};
 }
 const surfRLE=a=>{const o=[];let c=a[0],n=0;for(const v of a){if(v===c)n++;else{o.push(c+':'+n);c=v;n=1}}o.push(c+':'+n);return o.join(',')};
 function surfUnRLE(str,n){const a=new Uint8Array(n);let i=0;for(const p of String(str).split(',')){const [c,k]=p.split(':').map(Number);a.fill(c,i,Math.min(n,i+k));i+=k}return i===n?a:null}
@@ -878,13 +940,21 @@ function instChunks(items,geo,mat,mfn,cfn,grp,near){
   }
 }
 function kmMat(n){const c=document.createElement('canvas');c.width=128;c.height=64;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,128,64);x.fillStyle='#c21f3a';x.fillRect(0,0,128,16);x.fillStyle='#12201a';x.font='800 40px "Barlow Condensed",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('km '+n,64,42);return new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c)})}
+function houseMeshes(houses,grp){
+  if(!houses.length)return;
+  const wallG=new THREE.BoxGeometry(1,1,1);wallG.translate(0,.5,0);
+  const roofG=new THREE.ConeGeometry(1,1,4);roofG.rotateY(Math.PI/4);roofG.translate(0,.5,0);
+  const winG=new THREE.BoxGeometry(1,1,1);winG.translate(0,.5,0);
+  instChunks(houses,wallG,new THREE.MeshLambertMaterial({color:0xffffff}),(o,p,sc,E)=>{p.set(o.x,o.y-.6,o.z);sc.set(o.w,o.h+.6,o.dep);E.set(0,o.yaw,0)},o=>o.col,grp);
+  instChunks(houses,roofG,new THREE.MeshLambertMaterial({color:0xb5523b}),(o,p,sc,E)=>{p.set(o.x,o.y+o.h,o.z);sc.set(o.w*.78,1.6+o.w*.1,o.dep*.78);E.set(0,o.yaw,0)},null,grp);
+  // franjas de ventanas (una por planta) para que se lean como edificios
+  const wins=[];houses.forEach(o=>{for(let f=0;f<Math.round(o.h/3);f++)wins.push({...o,fy:f*3+1.1})});
+  instChunks(wins,winG,new THREE.MeshLambertMaterial({color:0x3b4a57}),(o,p,sc,E)=>{p.set(o.x,o.y+o.fy,o.z);sc.set(o.w*.82,1.05,o.dep+.06);E.set(0,o.yaw,0)},null,grp);
+}
 function buildProps(r,T,grp){
   const all=genProps(r,T);props2=all;
   const houses=all.filter(o=>o.k==='house'),rocks=all.filter(o=>o.k==='rock');
-  const wallG=new THREE.BoxGeometry(1,1,1);wallG.translate(0,.5,0);
-  const roofG=new THREE.ConeGeometry(1,1,4);roofG.rotateY(Math.PI/4);roofG.translate(0,.5,0);
-  instChunks(houses,wallG,new THREE.MeshLambertMaterial({color:0xffffff}),(o,p,sc,E)=>{p.set(o.x,o.y-.4,o.z);sc.set(o.w,o.h+.4,o.dep);E.set(0,o.yaw,0)},o=>o.col,grp);
-  instChunks(houses,roofG,new THREE.MeshLambertMaterial({color:0xb5523b}),(o,p,sc,E)=>{p.set(o.x,o.y+o.h,o.z);sc.set(o.w*.78,2+o.w*.12,o.dep*.78);E.set(0,o.yaw,0)},null,grp);
+  houseMeshes(houses,grp);
   instChunks(rocks,new THREE.DodecahedronGeometry(1,0),new THREE.MeshLambertMaterial({color:0x8d8a83}),(o,p,sc,E)=>{p.set(o.x,o.y-o.sc*.3,o.z);sc.set(o.sc*1.3,o.sc*.8,o.sc);E.set(0,o.yaw,0)},null,grp,1200);
   const postM=new THREE.MeshLambertMaterial({color:0xffffff}),postG=new THREE.BoxGeometry(.16,1.1,.16);postG.translate(0,.55,0);
   for(const o of all.filter(o=>o.k==='km')){const g=new THREE.Group();const pm=new THREE.Mesh(postG,postM);g.add(pm);const sp=new THREE.Sprite(kmMat(o.n));sp.scale.set(1.5,.75,1);sp.position.set(0,1.6,0);g.add(sp);g.position.set(o.x,o.y,o.z);grp.add(g);treeSegs.push({x:o.x,z:o.z,r:2,ms:[g],near:500})}
@@ -909,7 +979,7 @@ async function buildWorld(r){
   const ws=3+terrain.cell*.08,sd=2.2+terrain.cell*.035,skm=new THREE.MeshLambertMaterial({color:0x76a046,map:getGrassTex(),side:THREE.DoubleSide});
   const flat=g=>{const n=g.attributes.normal,u=g.attributes.uv;for(let i=0;i<n.count;i++){n.setXYZ(i,0,1,0);u.setX(i,u.getX(i)*ws/7)}return g};
   const sl=new THREE.Mesh(flat(ribbon(r,-3.6-ws,-3.6,-sd,.1,7)),skm),sr=new THREE.Mesh(flat(ribbon(r,3.6,3.6+ws,.1,-sd,7)),skm);sl.receiveShadow=sr.receiveShadow=true;grp.add(sl,sr);
-  buildTrees(r,terrain,grp);buildRails(r,terrain,grp);
+  buildTrees(r,terrain,grp);buildRails(r,terrain,grp);if(r.towns&&r.towns.length)setTimeout(()=>{if(route===r)buildTown(r)},0);
   buildProps(r,terrain,grp);
   arch(r,8,'SALIDA',grp);arch(r,r.total-2,'META',grp);
   scene.add(grp);world=grp;
@@ -1257,7 +1327,7 @@ function drawHud(now){
   const np=liveNP(),IF=np/set.ftp;$('#hNP').textContent=S.lm.q.length?fmt(np):'–';$('#hIF').textContent=S.lm.k?fmt(IF,2):'';
   $('#hTSS').textContent=fmt(S.t*np*IF/(set.ftp*3600)*100);$('#hKJ').textContent=fmt(S.work/1000)+' kJ';
   const hv=now-S.tH<5000&&S.hIn?S.hIn:0,hz=hv?hZone(hv):-1,hzE=$('#hHz');hzE.textContent=hz>=0?'Z'+(hz+1):'';hzE.style.background=hz>=0?HZC[hz]:'transparent';
-  if(route){const sf=SURF[surfAt(S.dist)];$('#hSf').textContent=sf.n;$('#hSc').style.background=sf.col}
+  if(route){const sf=SURF[surfAt(S.dist)],tw=townAt(S.dist);$('#hSf').textContent=sf.n+(tw?' · '+tw.name:'');$('#hSc').style.background=sf.col;if(tw!==S.town){if(tw&&S.run)toast('Entras en '+tw.name,3500);S.town=tw}}
   const gE=$('#hG');gE.textContent=`${fmt(p.g*100,1)} %`;gE.style.color=gradeCol(p.g);
   const ps=+set.psm?`Potencia ${set.psm} s`:'Potencia';$('#srcLbl').textContent=S.src==='teclado'?ps+' (teclado)':ps+' (rodillo)';
   $('#pwr').classList.toggle('hide',S.src!=='teclado'||!route);
@@ -1344,7 +1414,7 @@ async function connectTrainer(){
     if(BT.dev===dev&&dev.gatt.connected){toast('El rodillo ya está conectado.');return}
     toast('Conectando con '+(dev.name||'el rodillo')+'…');
     await trainerSetup(dev);
-    if(BT.dev!==dev){BT.dev=dev;dev.addEventListener('gattserverdisconnected',()=>trainerLost(dev))}
+    if(BT.dev!==dev){BT.dev=dev;dev.addEventListener('gattserverdisconnected',()=>trainerLost(dev))}btRemember('trainer',dev);btStatus();
     toast(BT.cp?'Rodillo conectado: la resistencia seguirá la ruta.':'Medidor de potencia conectado.');
   }catch(e){btError(e)}
 }
@@ -1362,11 +1432,14 @@ async function connectHR(){
   if(noBT())return;
   try{
     const dev=await st('elegir',navigator.bluetooth.requestDevice({filters:[{services:[U16(0x180d)]}]}));
+    await hrSetup(dev);toast('Pulsómetro conectado.');
+  }catch(e){btError(e)}
+}
+async function hrSetup(dev){
     const link=async()=>{const srv=await gattConnect(dev),s=await st('servicio de pulso',srv.getPrimaryService(U16(0x180d))),c=await st('pulso',s.getCharacteristic(U16(0x2A37)));
     c.addEventListener('characteristicvaluechanged',e=>onHR(e.target.value));await c.startNotifications()};await link();
     if(!dev.__r3d){dev.__r3d=1;dev.addEventListener('gattserverdisconnected',()=>{toast('Pulsómetro desconectado. Intento reconectar…',5000);const re=async k=>{try{await link();toast('Pulsómetro reconectado.')}catch(e){if(k<30)setTimeout(()=>re(k+1),3000)}};setTimeout(()=>re(0),1500)})}
-    $('#bHr').textContent='✓ '+(dev.name||'Pulsómetro');$('#bHr2').textContent='✓ '+(dev.name||'Pulsómetro');toast('Pulsómetro conectado.');
-  }catch(e){btError(e)}
+    $('#bHr').textContent='✓ '+(dev.name||'Pulsómetro');$('#bHr2').textContent='✓ '+(dev.name||'Pulsómetro');BTK.hr=dev;btRemember('hr',dev);btStatus();
 }
 /* ---------- calibración del rodillo (spindown) ---------- */
 const CAL={on:false,mode:'',peak:0,state:'',lo:0,hi:0};
@@ -1425,14 +1498,47 @@ async function connectClick(){
     let dev;try{dev=await st('elegir',navigator.bluetooth.requestDevice({filters:[{namePrefix:'Zwift'}],optionalServices:[ZU(1),U16(0xfc82),U16(0x180f),U16(0x180a)]}))}
     catch(e){if(e&&e.name==='TypeError')dev=await st('elegir',navigator.bluetooth.requestDevice({filters:[{namePrefix:'Zwift'}],optionalServices:[ZU(1),U16(0xfc82),U16(0x180f),U16(0x180a)]}));else throw e}
     if(CLK.devs.includes(dev)){toast('Ese mando ya está conectado.');return}
-    const cs={up:false,dn:false};await clickLink(dev,cs);CLK.devs.push(dev);
-    dev.addEventListener('gattserverdisconnected',()=>{toast('El Zwift Click se ha dormido o desconectado. Pulsa un botón del mando para reconectar.',5000);
-      const retry=async k=>{try{await clickLink(dev,cs);toast('Zwift Click reconectado.')}catch(e){if(k<40)setTimeout(()=>retry(k+1),3000)}};setTimeout(()=>retry(0),1500)});
-    const t='✓ Click'+(CLK.devs.length>1?' ×'+CLK.devs.length:'');$('#bClick').textContent=t;$('#bClick2').textContent=t;
-    toast('Zwift Click conectado: «+» sube de marcha y «−» baja. Si tienes dos mandos, pulsa otra vez el botón para conectar el segundo.',7000);
+    await clickSetup(dev);
+    toast('Zwift Click conectado: «+» sube de marcha y las letras bajan.',6000);
   }catch(e){btError(e)}
 }
-$('#bClick').onclick=$('#bClick2').onclick=connectClick;
+async function clickSetup(dev){
+    const cs={up:false,dn:false};await clickLink(dev,cs);CLK.devs.push(dev);btRemember('click',dev);
+    dev.addEventListener('gattserverdisconnected',()=>{toast('El Zwift Click se ha dormido o desconectado. Pulsa un botón del mando para reconectar.',5000);
+      const retry=async k=>{try{await clickLink(dev,cs);toast('Zwift Click reconectado.')}catch(e){if(k<40)setTimeout(()=>retry(k+1),3000)}};setTimeout(()=>retry(0),1500)});
+    const t='✓ Click'+(CLK.devs.length>1?' ×'+CLK.devs.length:'');$('#bClick').textContent=t;$('#bClick2').textContent=t;btStatus();
+}
+/* ---------- conectar todo de una vez, y reconexión automática de lo que ya conectaste otro día ---------- */
+const BTK={hr:null};
+function btRemember(role,dev){try{const m=lsGet('r3d_bt')||{};m[role]=m[role]||[];if(!m[role].includes(dev.id)){m[role].push(dev.id);m[role]=m[role].slice(-2)}lsSet('r3d_bt',m)}catch(e){}}
+function btStatus(){
+  const t=!!(BT.dev&&BT.dev.gatt&&BT.dev.gatt.connected),h=!!(BTK.hr&&BTK.hr.gatt&&BTK.hr.gatt.connected),c=CLK.devs.some(d=>d.gatt&&d.gatt.connected);
+  const el=$('#btSt');if(el)el.innerHTML=[['Rodillo',t],['Pulsómetro',h],['Zwift Click',c]].map(([n,ok])=>`<span class="${ok?'ok':''}">${ok?'✓':'○'} ${n}</span>`).join('');
+  return{t,h,c};
+}
+setInterval(btStatus,3000);
+async function btKnown(){
+  if(!navigator.bluetooth||!navigator.bluetooth.getDevices)return 0;
+  let devs=[];try{devs=await navigator.bluetooth.getDevices()}catch(e){return 0}
+  const m=lsGet('r3d_bt')||{},roleOf=d=>Object.keys(m).find(k=>(m[k]||[]).includes(d.id))||(/^Zwift/i.test(d.name||'')?'click':/KICKR|Wahoo|Tacx|Elite|Saris|Trainer/i.test(d.name||'')?'trainer':null);
+  let n=0;
+  for(const d of devs){const role=roleOf(d);if(!role)continue;
+    if(role==='trainer'&&BT.dev&&BT.dev.gatt.connected)continue;if(role==='hr'&&BTK.hr&&BTK.hr.gatt.connected)continue;if(role==='click'&&CLK.devs.includes(d))continue;
+    try{if(d.watchAdvertisements){const ctl=new AbortController();await Promise.race([new Promise(res=>{d.addEventListener('advertisementreceived',res,{once:true});d.watchAdvertisements({signal:ctl.signal}).catch(res)}),new Promise(res=>setTimeout(res,6000))]);ctl.abort()}
+      if(role==='trainer'){await trainerSetup(d);if(BT.dev!==d){BT.dev=d;d.addEventListener('gattserverdisconnected',()=>trainerLost(d))}}
+      else if(role==='hr')await hrSetup(d);else await clickSetup(d);n++}catch(e){console.warn('auto',role,e)}}
+  btStatus();return n;
+}
+async function connectAll(){
+  if(noBT())return;
+  toast('Conectando lo que ya conoces…',4000);await btKnown();
+  let s0=btStatus();
+  if(!s0.t){await connectTrainer();s0=btStatus()}
+  if(!s0.h){toast('Ahora el pulsómetro (si no lo usas, cancela).',4000);await connectHR();s0=btStatus()}
+  if(!s0.c){toast('Ahora el Zwift Click: pulsa un botón del mando para despertarlo (si no lo usas, cancela).',5000);await connectClick();s0=btStatus()}
+  const ok=[s0.t&&'rodillo',s0.h&&'pulsómetro',s0.c&&'Zwift Click'].filter(Boolean);toast(ok.length?'✓ Conectado: '+ok.join(', ')+'.':'No se ha conectado nada.',6000);
+}
+$('#bClick').onclick=$('#bClick2').onclick=connectClick;$('#bAll').onclick=connectAll;
 
 function sendGrade(now){
   if(BT.cp&&BT.calib){if(BT.lastG!=='cal'&&now-BT.lastSend>1000){BT.lastG='cal';BT.lastSend=now;const b=new DataView(new ArrayBuffer(7));b.setUint8(0,0x11);b.setInt16(1,0,true);b.setInt16(3,0,true);b.setUint8(5,40);b.setUint8(6,51);const cp=BT.cp;btq(()=>write(cp,b.buffer))}return}
@@ -1855,7 +1961,7 @@ async function liveOffer(){
   const rt=await dbGet('routes',L.rk).catch(()=>null);if(!rt){liveClear();return}
   const el=$('#recov');el.classList.remove('hide');
   el.innerHTML=`<b>Tienes una salida sin terminar</b><br>${esc(L.name)} · ${fmt(L.st.dist/1000,1)} km · ${tfmt(L.st.t)} · guardada ${new Date(L.saved).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short'})}<div class="row"><button class="pri" id="recGo">Recuperarla y seguir</button><button id="recSave">Guardarla como terminada</button><button id="recNo">Descartar</button></div>`;
-  const restore=after=>loadRoute({name:rt.name,src:rt.src,surf:rt.surf,pts:rt.pts.map(q=>({lat:q[0],lon:q[1],ele:q[2]==null?NaN:q[2]})),after:()=>{
+  const restore=after=>loadRoute({name:rt.name,src:rt.src,surf:rt.surf,places:rt.places,pts:rt.pts.map(q=>({lat:q[0],lon:q[1],ele:q[2]==null?NaN:q[2]})),after:()=>{
     Object.assign(S,L.st,{run:false,lastRec:0,rideId:null});if(L.wk){WK.w=L.wk.w;WK.t0=L.wk.t0;WK.done=L.wk.done}
     $('#bGo').textContent='Seguir';el.classList.add('hide');after()}});
   $('#recGo').onclick=()=>restore(()=>toast('Salida recuperada. Pulsa «Empezar a rodar» o Espacio para seguir.',7000));
@@ -2064,7 +2170,7 @@ const dbPut=(st,v)=>dbReq(st,'readwrite',o=>o.put(v)),dbGet=(st,k)=>dbReq(st,'re
 async function libSave(obj,r){
   if(obj.demo)return;
   try{const key=routeKey(),old=await dbGet('routes',key);
-    await dbPut('routes',{key,name:r.name,src:obj.src||(old&&old.src)||'archivo',km:r.total/1000,up:r.up,climbs:r.climbs.length,surf:r.surfOK?surfRLE(r.surf):(old&&old.surf)||null,pts:obj.pts.map(p=>[+p.lat.toFixed(6),+p.lon.toFixed(6),isFinite(p.ele)?Math.round(p.ele*10)/10:null]),added:old?old.added:Date.now(),used:Date.now(),rides:old?old.rides||0:0})}catch(e){console.warn('lib',e)}
+    await dbPut('routes',{key,name:r.name,src:obj.src||(old&&old.src)||'archivo',km:r.total/1000,up:r.up,climbs:r.climbs.length,surf:r.surfOK?surfRLE(r.surf):(old&&old.surf)||null,places:r.places||(old&&old.places)||null,pts:obj.pts.map(p=>[+p.lat.toFixed(6),+p.lon.toFixed(6),isFinite(p.ele)?Math.round(p.ele*10)/10:null]),added:old?old.added:Date.now(),used:Date.now(),rides:old?old.rides||0:0})}catch(e){console.warn('lib',e)}
 }
 async function saveRide(a,complete){
   try{const rec={date:S.rec.length?S.rec[0].t:Date.now(),route:route.name,rk:routeKey(),km:S.dist/1000,time:S.t,up:S.up,complete,kj:Math.round(S.work/1000),fit:S.rec.length>=30?b64(rideFit()):null,name:actName(),desc:actDesc(),strava:S.uploadedUrl||null,a:a&&{np:a.np,avg:a.avg,tss:a.tss,IF:a.IF,hAvg:a.hAvg,best:a.best},segs:SEG.list.filter(s=>s.done!=null).map(s=>({n:s.c.name,t:s.done,pb:s.isPB})),wk:WK.w?WK.w.name:null};
@@ -2079,7 +2185,7 @@ async function libRender(){
     if(libTab==='lib'){
       const rs=(await dbAll('routes')).sort((a,b)=>b.used-a.used);
       B.innerHTML=rs.length?rs.map(r=>{const g=lsGet('r3d_ghost_'+r.key);return `<div class="li"><div><b>${esc(r.name)}</b><small>${fmt(r.km,1)} km · ${fmt(r.up)} m+ · ${r.climbs} segmento${r.climbs===1?'':'s'}${r.rides?` · ${r.rides} vez${r.rides===1?'':'es'}`:''}${g?` · mejor ${tfmt(g.t)}`:''}${r.src==='strava'?' · de Strava':''}</small></div><div class="acts"><button class="pri" data-go="${esc(r.key)}">Rodar</button><button data-del="${esc(r.key)}" aria-label="Borrar ruta">Borrar</button></div></div>`}).join(''):'<p class="note">Aún no hay rutas guardadas. Cada ruta que cargues se guarda aquí, en este dispositivo.</p>';
-      B.querySelectorAll('[data-go]').forEach(b=>b.onclick=async()=>{const r=await dbGet('routes',b.dataset.go);if(!r)return;$('#ovLib').classList.add('hide');loadRoute({name:r.name,src:r.src,surf:r.surf,pts:r.pts.map(q=>({lat:q[0],lon:q[1],ele:q[2]==null?NaN:q[2]}))})});
+      B.querySelectorAll('[data-go]').forEach(b=>b.onclick=async()=>{const r=await dbGet('routes',b.dataset.go);if(!r)return;$('#ovLib').classList.add('hide');loadRoute({name:r.name,src:r.src,surf:r.surf,places:r.places,pts:r.pts.map(q=>({lat:q[0],lon:q[1],ele:q[2]==null?NaN:q[2]}))})});
       B.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{await dbDel('routes',b.dataset.del);libRender()});
     }else if(libTab==='his'){
       const all=(await dbAll('rides')).sort((a,b)=>b.date-a.date),rs=all.slice(0,100);
@@ -2164,7 +2270,7 @@ function loadRoute(obj){
     toast(MODE2D?'Preparando la ruta…':'Generando el mundo 3D (descargando el relieve real)…',4000);
     setTimeout(async()=>{
       try{
-        if(obj.surf)r.surf=surfUnRLE(obj.surf,r.n);
+        if(obj.surf)r.surf=surfUnRLE(obj.surf,r.n);if(obj.places){r.places=obj.places;townsCompute(r)}
         r.surfOK=!!r.surf;
         route=r;r.demo=!!obj.demo;if(MODE2D)prep2D(r);else await buildWorld(r);resetRide();me.g.visible=true;drawBases();drawList();
         libSave(obj,r);
@@ -2172,7 +2278,7 @@ function loadRoute(obj){
         $('#rName').textContent=r.name;$('#rKm').textContent=fmt(r.total/1000,1);$('#rUp').textContent=fmt(r.up);$('#rMax').textContent=fmt(r.gmax*100,1);
         const extra=[];if(r.climbs.length)extra.push(`${r.climbs.length===1?'1 subida cronometrada':r.climbs.length+' subidas cronometradas'} (segmentos)`);if(GH.data)extra.push(`tu mejor tiempo en esta ruta: ${tfmt(GH.data.t)}`);
         if(!MODE2D)extra.push(r.realTerrain?'relieve real del terreno':'relieve aproximado (no se pudo descargar el real)');
-        if(!r.surfOK&&!obj.demo){extra.push('buscando el firme del camino en OpenStreetMap…');surfLater(r,obj)}
+        if((!r.surfOK||!obj.places)&&!obj.demo){extra.push('buscando el firme del camino en OpenStreetMap…');surfLater(r,obj)}
         $('#rNote').textContent=(r.noEle?'Esta ruta no trae altitud, así que será llana. Expórtala con elevación (Strava y Komoot la incluyen).':'Altimetría suavizada para quitar el ruido del GPS.')+(extra.length?' · '+extra.join(' · '):'');
         const sh=surfHTML(r);$('#rSurf').innerHTML=sh?'<small class="note">Firme del camino (OpenStreetMap)</small>'+sh:'';$('#rSurf').classList.toggle('hide',!sh);
         $('#rInfo').classList.remove('hide');$('#ovStart').classList.remove('hide');loadErr('');
@@ -2266,7 +2372,7 @@ addEventListener('keydown',e=>{
 });
 if(!navigator.bluetooth){const b=$('#bt');b.textContent='Este navegador no tiene Bluetooth web: puedes rodar con el teclado (↑ ↓). Para el rodillo, abre el simulador en Google Chrome o Edge.';b.classList.remove('hide')}
 addEventListener('resize',()=>{if(renderer){renderer.setPixelRatio(Q.pr);renderer.setSize(innerWidth,innerHeight)}else size2D();cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();drawBases()});
-stravaStatus();if(DIRECT)sdCallback();liveOffer();planRender();
+stravaStatus();if(DIRECT)sdCallback();liveOffer();planRender();btStatus();btKnown().then(n=>{if(n)toast('✓ Reconectado automáticamente: '+n+' aparato'+(n>1?'s':'')+'.',5000)});
 
 /* ---------- vista ligera: carretera pseudo-3D dibujada con el procesador ---------- */
 const c2=MODE2D?document.createElement('canvas'):null,g2=c2?c2.getContext('2d',{alpha:false}):null;
@@ -2274,7 +2380,7 @@ if(c2){c2.style.cssText='width:100%;height:100%;display:block';view.appendChild(
 let hills2=null,trees2=null,skyG=null,clouds2=[];const proj2=[],map2=[];
 function size2D(){if(!c2)return;const k=Math.min(1,Q.pr);c2.width=Math.max(1,Math.round(innerWidth*k));c2.height=Math.max(1,Math.round(innerHeight*k));skyG=null}
 function prep2D(r){
-  props2=genProps(r,null);
+  props2=genProps(r,null).concat(r.towns?townHouses(r,null):[]).sort((a,b)=>a.d-b.d);
   {const cr=rng(11);clouds2=Array.from({length:12},()=>({a:cr()*Math.PI*2,y:.05+cr()*.22,w:.08+cr()*.12}))}
   const rnd=rng(99);trees2=new Array(r.n);
   const RD2=routeDistFn(r);
