@@ -642,7 +642,11 @@ const clouds=new THREE.Group();scene.add(clouds);
 {
   const c=document.createElement('canvas');c.width=256;c.height=128;const x=c.getContext('2d'),rr=rng(5);
   for(let k=0;k<14;k++){const cx=40+rr()*176,cy=50+rr()*40,r0=18+rr()*30,g=x.createRadialGradient(cx,cy,0,cx,cy,r0);g.addColorStop(0,'rgba(255,255,255,.95)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.beginPath();x.arc(cx,cy,r0,0,7);x.fill()}
-  const tex=new THREE.CanvasTexture(c),cr=rng(11);
+  // En el iPad (WebKit) los bordes casi transparentes de un canvas salen con colores basura al subirlos a la GPU
+  // (los "puntitos multicolor" del cielo). Por eso la nube se hace con color blanco puro y solo varía la transparencia.
+  const id=x.getImageData(0,0,256,128).data,px=new Uint8Array(256*128*4);
+  for(let i=0;i<256*128;i++){const yy=127-Math.floor(i/256),xx=i%256,a=id[(yy*256+xx)*4+3];px[i*4]=px[i*4+1]=px[i*4+2]=255;px[i*4+3]=a<6?0:a}
+  const tex=new THREE.DataTexture(px,256,128,THREE.RGBAFormat);tex.magFilter=THREE.LinearFilter;tex.minFilter=THREE.LinearMipmapLinearFilter;tex.generateMipmaps=true;tex.needsUpdate=true;const cr=rng(11);
   for(let k=0;k<16;k++){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false,fog:false,opacity:.9}));
     const a=cr()*Math.PI*2,R0=500+cr()*500;sp.position.set(Math.cos(a)*R0,240+cr()*220,Math.sin(a)*R0);const sc=380+cr()*420;sp.scale.set(sc,sc*.45,1);sp.renderOrder=-1;clouds.add(sp)}
 }
@@ -1106,7 +1110,7 @@ let bots=[];
 function parseWatts(s){return String(s||'').split(/[,;\s]+/).map(Number).filter(w=>w>=50&&w<=600).slice(0,8)}
 function labelSprite(){
   const c=document.createElement('canvas');c.width=256;c.height=64;
-  const t=new THREE.CanvasTexture(c),s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthWrite:false}));
+  const t=new THREE.CanvasTexture(c);t.premultiplyAlpha=true;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthWrite:false,premultipliedAlpha:true}));
   s.scale.set(2.4,.6,1);s.position.set(0,2.25,0);s.userData={c,t};return s;
 }
 function drawLabel(b){
@@ -1563,7 +1567,9 @@ function sendGrade(now){
     // casi ninguna marcha cae por debajo de 0 % (por debajo el KICKR se queda en su mínimo y todas las marchas se notan igual).
     const Fv=m*9.81*(crr*Math.cos(th)+Math.sin(th))+.5*1.225*cda*vv*vv,Ft=k*Fv,CW=0,CRR=.004,M=set.rider+bikeKg();
     const gs=Math.max(-.1,Math.min(.2,Ft/(M*9.81)-CRR));
-    const v=Math.round(gs*1000)*10,key='cog'+v;BT.vsG=gs;
+    // "empujón" al cambiar: durante 1 s se manda un poco más del salto, para que el KICKR (que suaviza los cambios de pendiente) llegue antes
+    const kick=BT.kickT&&now-BT.kickT<1000&&BT.kickPrev!=null?(gs-BT.kickPrev)*.8:0;BT.vsG=gs;
+    const v=Math.round(Math.max(-.1,Math.min(.2,gs+kick))*1000)*10,key='cog'+v;
     if(key===BT.lastG&&now-BT.lastSend<5000)return;if(now-BT.lastSend<900)return;
     BT.lastG=key;BT.lastSend=now;const b=new DataView(new ArrayBuffer(7));b.setUint8(0,0x11);b.setInt16(1,0,true);b.setInt16(3,v,true);b.setUint8(5,Math.round(CRR*10000));b.setUint8(6,Math.round(CW*100));const cp=BT.cp;btq(()=>write(cp,b.buffer));return;
   }
@@ -1818,7 +1824,7 @@ function makeGhost(){
   const m=makeRider(0xffffff),gm=new THREE.MeshLambertMaterial({color:0xffffff,transparent:true,opacity:.38,depthWrite:false});
   m.g.traverse(o=>{if(o.isMesh)o.material=gm});
   const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');x.fillStyle='rgba(255,255,255,.85)';x.beginPath();x.roundRect?x.roundRect(4,6,248,52,14):x.rect(4,6,248,52);x.fill();x.fillStyle='#12201a';x.font='700 30px "Barlow Condensed",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('Tu mejor tiempo',128,33);
-  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));sp.scale.set(2.4,.6,1);sp.position.set(0,2.25,0);m.g.add(sp);
+  const lt=new THREE.CanvasTexture(c);lt.premultiplyAlpha=true;const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:lt,transparent:true,depthWrite:false,premultipliedAlpha:true}));sp.scale.set(2.4,.6,1);sp.position.set(0,2.25,0);m.g.add(sp);
   scene.add(m.g);return m;
 }
 
@@ -2233,7 +2239,7 @@ const GEARS=[.75,.87,.99,1.11,1.23,1.38,1.53,1.68,1.86,2.04,2.22,2.40,2.61,2.82,
 const COMBOS=[];[34,50,53].forEach(c=>[10,11,12,13,14,15,17,19,21,24,27,30,34,40,45].forEach(k=>COMBOS.push([c,k,c/k])));
 function gearLabel(i){const r=GEARS[i];let best=COMBOS[0];for(const c of COMBOS)if(Math.abs(Math.log(c[2]/r))<Math.abs(Math.log(best[2]/r)))best=c;return best[0]+'×'+best[1]}
 function gearOffset(){if(!set.vshift)return 0;return Math.max(-.08,Math.min(.08,.1*Math.log(GEARS[set.gear]/GEARS[11])))}
-function shift(d){if(!set.vshift)return;set.gear=Math.max(0,Math.min(23,set.gear+d));BT.lastSend=0;saveSet()}
+function shift(d){if(!set.vshift)return;set.gear=Math.max(0,Math.min(23,set.gear+d));BT.lastSend=0;BT.lastG=null;BT.kickT=performance.now();BT.kickPrev=BT.vsG??null;if(typeof sendGrade==='function')sendGrade(performance.now());saveSet()}
 $('#lnL').onclick=()=>laneMove(-.9);$('#lnR').onclick=()=>laneMove(.9);
 $('#gDn').onclick=()=>shift(-1);$('#gUp').onclick=()=>shift(1);
 
