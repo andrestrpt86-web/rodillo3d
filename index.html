@@ -218,7 +218,7 @@ code{background:#0b1410;padding:1px 5px;border-radius:5px}
   <div id="mkMap"></div>
   <div class="mkside">
     <div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Crear ruta</h2><button id="mkClose" aria-label="Cerrar">✕</button></div>
-    <div class="row"><input id="mkQ" placeholder="Buscar un sitio (Altea, Coll de Rates…)" style="flex:1;min-width:0"><button id="mkGo">Buscar</button></div>
+    <div class="row"><input id="mkQ" placeholder="Buscar un sitio (Altea, Coll de Rates…)" style="flex:1;min-width:0"><button id="mkGo">Buscar</button><button id="mkMe" title="Ir a mi ubicación" aria-label="Ir a mi ubicación">📍</button></div>
     <small class="note" id="mkHelp">Toca el mapa para añadir puntos. La ruta sigue las carreteras reales.</small>
     <div class="mkst"><div><small>Distancia</small><b id="mkKm">0,0 km</b></div><div><small>Desnivel +</small><b id="mkUp">0 m</b></div><div><small>Máx.</small><b id="mkMax">0 %</b></div></div>
     <canvas id="mkProf" width="600" height="150"></canvas>
@@ -2882,6 +2882,7 @@ async function mkOpen(){
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(MK.map);
     MK.map.on('click',e=>mkAdd(e.latlng.lat,e.latlng.lng));
     MK.map.on('moveend',()=>{const c2=MK.map.getCenter();lsSet('r3d_mkc',[c2.lat,c2.lng])});
+    if(!lsGet('r3d_mkc')&&!route&&navigator.geolocation)setTimeout(()=>$('#mkMe').click(),300);
   }
   setTimeout(()=>MK.map.invalidateSize(),60);
 }
@@ -2934,6 +2935,9 @@ $('#mkClear').onclick=async()=>{MK.wps=[];MK.legs=[];await mkDraw()};
 $('#mkLoop').onclick=async()=>{if(MK.wps.length<2)return;await mkAdd(MK.wps[0][0],MK.wps[0][1])};
 $('#mkBack').onclick=async()=>{if(MK.wps.length<2||MK.busy)return;const back=MK.legs.slice().reverse().map(l=>l.slice().reverse());const ws=MK.wps.slice(0,-1).reverse();MK.legs.push(...back);MK.wps.push(...ws);await mkDraw()};
 $('#mkGo').onclick=async()=>{const q=$('#mkQ').value.trim();if(!q||!MK.map)return;try{const res=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=es&q='+encodeURIComponent(q));const js=await res.json();if(js[0])MK.map.setView([+js[0].lat,+js[0].lon],14);else $('#mkMsg').textContent='No he encontrado ese sitio.'}catch(e){$('#mkMsg').textContent='No se pudo buscar ahora.'}};
+$('#mkMe').onclick=()=>{if(!navigator.geolocation){$('#mkMsg').textContent='Este navegador no da la ubicación.';return}$('#mkMsg').textContent='Buscando dónde estás…';
+  navigator.geolocation.getCurrentPosition(p=>{MK.map.setView([p.coords.latitude,p.coords.longitude],15);if(MK.me)MK.me.remove();MK.me=L.circleMarker([p.coords.latitude,p.coords.longitude],{radius:8,color:'#fff',weight:3,fillColor:'#3d9be9',fillOpacity:1}).addTo(MK.map);$('#mkMsg').textContent='Estás aquí (punto azul). Toca el mapa para empezar la ruta.'},
+  e=>{$('#mkMsg').textContent=e.code===1?'No has dado permiso para la ubicación. En el iPad: Ajustes › Privacidad › Localización › Bluefy.':'No se pudo saber dónde estás ahora.'},{timeout:12000,enableHighAccuracy:true})};
 $('#mkQ').addEventListener('keydown',e=>{if(e.key==='Enter')$('#mkGo').click()});
 $('#mkRide').onclick=()=>{const P=mkPts();if(P.length<2){$('#mkMsg').textContent='Añade al menos dos puntos.';return}const nm=$('#mkName').value.trim()||'Mi ruta '+new Date().toLocaleDateString('es-ES');
   $('#ovMk').classList.add('hide');$('#ovStart').classList.remove('hide');loadRoute({name:nm,src:'creada',pts:P.map(p=>({lat:p.lat,lon:p.lon,ele:p.ele}))})};
