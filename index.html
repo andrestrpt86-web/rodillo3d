@@ -523,12 +523,7 @@ async function fetchSurf(r){
   cs.push(r.lat[r.n-1].toFixed(5),r.lon[r.n-1].toFixed(5));
   const st2=Math.max(stride,Math.round(400/r.step)),cs2=[];for(let i=0;i<r.n;i+=st2)cs2.push(r.lat[i].toFixed(4),r.lon[i].toFixed(4));
   const q=`[out:json][timeout:60];way(around:25,${cs.join(',')})[highway];out tags geom qt;node(around:2500,${cs2.join(',')})[place~"^(city|town|village|hamlet|suburb)$"][name];out qt;`;
-  let js=null;
-  for(const ep of['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter']){
-    const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),70000);
-    try{const res=await fetch(ep,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ctl.signal});if(res.ok){js=await res.json();clearTimeout(to);break}}catch(e){console.warn('overpass',ep,e)}
-    clearTimeout(to);
-  }
+  const js=await overpass(q,70000);
   if(!js||!js.elements)return null;
   const places=js.elements.filter(e=>e.type==='node'&&e.tags&&e.tags.name).map(e=>({name:e.tags.name,type:e.tags.place,lat:e.lat,lon:e.lon}));
   const C=50,grid=new Map(),X=(la,lo)=>[(lo-r.lon0)*r.kx,-(la-r.lat0)*r.kz];let segs=0;
@@ -600,11 +595,14 @@ function buildSide(r){
   world.add(sideGrp);
 }
 /* ---------- mundo real de OpenStreetMap: edificios, cultivos y monumentos ---------- */
-async function overpass(q,tmo=90000){
-  for(const ep of['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter']){
-    const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),tmo);
-    try{const res=await fetch(ep,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ctl.signal});if(res.ok){const js=await res.json();clearTimeout(to);if(js&&js.elements)return js}}catch(e){console.warn('overpass',ep,e)}
-    clearTimeout(to)}
+// OpenStreetMap (Overpass) a veces está saturado: se prueba en varios servidores y se reintenta con esperas
+async function overpass(q,tmo=90000,onRetry){
+  const EPS=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+  for(let round=0;round<4;round++){
+    for(const ep of EPS){const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),tmo);
+      try{const res=await fetch(ep,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ctl.signal});if(res.ok){const js=await res.json();clearTimeout(to);if(js&&js.elements)return js}}catch(e){console.warn('overpass',ep,e)}
+      clearTimeout(to)}
+    if(round<3){if(onRetry)onRetry(round+1);await new Promise(r=>setTimeout(r,[6000,15000,30000][round]))}}
   return null;
 }
 const LU_T={farmland:1,orchard:2,vineyard:3,meadow:4,grass:4,forest:5,wood:5,scrub:6,farmyard:7,greenhouse_horticulture:8,allotments:2,olive:9};
@@ -738,8 +736,8 @@ const ROAM={on:false,ways:new Map(),nodes:new Map(),els:[],centers:[],path:[],pd
 const RW_OK=/^(trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|track|cycleway|road|primary_link|secondary_link|tertiary_link)$/;
 const RW_RANK={trunk:6,primary:6,secondary:5,tertiary:4,unclassified:3,residential:3,living_street:2,road:3,service:1,track:1,cycleway:2};
 const rxy=(la,lo)=>[(lo-ROAM.lon0)*ROAM.kx,-(la-ROAM.lat0)*110540];
-async function roamFetch(lat,lon){
-  const js=await overpass(`[out:json][timeout:90];way(around:4500,${lat.toFixed(5)},${lon.toFixed(5)})[highway~"^(trunk|primary|secondary|tertiary|unclassified|residential|living_street|track|cycleway|road|primary_link|secondary_link|tertiary_link)$"];out body geom qt;`,90000);
+async function roamFetch(lat,lon,onRetry){
+  const js=await overpass(`[out:json][timeout:90];way(around:4500,${lat.toFixed(5)},${lon.toFixed(5)})[highway~"^(trunk|primary|secondary|tertiary|unclassified|residential|living_street|track|cycleway|road|primary_link|secondary_link|tertiary_link)$"];out body geom qt;`,90000,onRetry);
   if(!js)return false;ROAM.centers.push([lat,lon]);
   for(const w of js.elements){if(w.type!=='way'||!w.nodes||!w.geometry||ROAM.ways.has(w.id))continue;if(w.tags&&(w.tags.access==='private'||w.tags.area==='yes'))continue;
     ROAM.ways.set(w.id,{id:w.id,n:w.nodes,hw:(w.tags.highway||'').replace('_link',''),name:w.tags.name||w.tags.ref||''});ROAM.els.push(w);
@@ -800,7 +798,7 @@ async function roamStart(){
   else{toast('Buscando dónde estás…');try{const p=await new Promise((ok,ko)=>navigator.geolocation.getCurrentPosition(ok,ko,{timeout:10000}));lat=p.coords.latitude;lon=p.coords.longitude}catch(e){loadErr('Para la rodada libre abre antes una ruta (se empieza en su salida) o deja que el navegador sepa tu ubicación.');return}}
   Object.assign(ROAM,{on:false,ways:new Map(),nodes:new Map(),els:[],centers:[],path:[],pd:[],front:null,jx:[],base:0,busy:true,lat0:lat,lon0:lon,kx:Math.cos(lat*D2R)*111320});
   toast('Descargando las carreteras de alrededor (OpenStreetMap)… puede tardar un minuto.',8000);
-  if(!await roamFetch(lat,lon)||!ROAM.ways.size){ROAM.busy=false;loadErr('No se pudieron descargar las carreteras de la zona. Prueba otra vez en un rato.');return}
+  if(!await roamFetch(lat,lon,n=>toast(`OpenStreetMap está saturado; reintento ${n} de 3…`,6000))||!ROAM.ways.size){ROAM.busy=false;loadErr('No se pudieron descargar las carreteras de la zona. Prueba otra vez en un rato.');return}
   // nodo más cercano de una carretera normal
   let best=null,bd=1e9;const [sx,sz]=rxy(lat,lon);
   for(const W of ROAM.ways.values()){if((RW_RANK[W.hw]||1)<2)continue;W.n.forEach((id,k)=>{const nd=ROAM.nodes.get(id),[x,z]=rxy(nd.lat,nd.lon),d=Math.hypot(x-sx,z-sz);if(d<bd){bd=d;best={w:W.id,i:k}}})}
