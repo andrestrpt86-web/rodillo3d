@@ -151,6 +151,9 @@ textarea{width:100%;background:#0b1410;border:1px solid var(--line);border-radiu
 <div id="toast" class="hide"></div>
 
 <style>
+.mkbox{display:flex;gap:12px;width:min(1200px,96vw);height:min(760px,92vh);background:var(--panel2,#14201b);border-radius:16px;padding:10px}#mkMap{flex:1;border-radius:12px;min-height:300px}
+.mkside{width:330px;display:flex;flex-direction:column;gap:8px;overflow:auto}.mkside .row.wrap{flex-wrap:wrap}.mkside button{min-height:40px}.mkst{display:flex;gap:14px}.mkst div{display:flex;flex-direction:column}.mkst b{font:700 22px 'Barlow Condensed',sans-serif}#mkProf{width:100%;height:110px;background:rgba(255,255,255,.04);border-radius:8px}
+@media(max-width:820px){.mkbox{flex-direction:column}.mkside{width:auto;max-height:45%}}
 .ov{position:fixed;inset:0;display:grid;place-items:center;background:rgba(10,16,13,.55);z-index:20;padding:16px}
 .card{background:#12201a;border:1px solid var(--line);border-radius:18px;padding:22px;width:min(640px,100%);max-height:calc(100vh - 32px);overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.4)}
 .card h1{font:800 40px/1.05 "Barlow Condensed",sans-serif;margin:0 0 6px}
@@ -189,7 +192,7 @@ code{background:#0b1410;padding:1px 5px;border-radius:5px}
     <h1>Pedalea tus rutas en <b>3D</b></h1>
     <p>Carga una ruta (GPX, TCX o FIT de Strava, Komoot, Wikiloc o tu Garmin) y se convierte en una carretera con su altimetría real. La resistencia del rodillo sube y baja con la pendiente.</p>
     <div id="drop">Suelta aquí tu archivo de ruta<br>o
-      <div class="row" style="justify-content:center"><label class="pri btnl" for="file">Elegir archivo</label><button id="bLib">Mis rutas y Strava</button><button id="bDemo">Probar con ruta de ejemplo</button><button id="bRoam">Rodada libre</button></div>
+      <div class="row" style="justify-content:center"><label class="pri btnl" for="file">Elegir archivo</label><button id="bLib">Mis rutas y Strava</button><button id="bDemo">Probar con ruta de ejemplo</button><button id="bMk">Crear ruta</button><button id="bRoam">Rodada libre</button></div>
       <div id="recov" class="stv hide" style="margin-top:12px"></div>
       <div id="plan" class="stv hide" style="margin-top:12px"></div>
     </div>
@@ -211,6 +214,20 @@ code{background:#0b1410;padding:1px 5px;border-radius:5px}
   </div>
 </div>
 
+<div class="ov hide" id="ovMk"><div class="mkbox">
+  <div id="mkMap"></div>
+  <div class="mkside">
+    <div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Crear ruta</h2><button id="mkClose" aria-label="Cerrar">✕</button></div>
+    <div class="row"><input id="mkQ" placeholder="Buscar un sitio (Altea, Coll de Rates…)" style="flex:1;min-width:0"><button id="mkGo">Buscar</button></div>
+    <small class="note" id="mkHelp">Toca el mapa para añadir puntos. La ruta sigue las carreteras reales.</small>
+    <div class="mkst"><div><small>Distancia</small><b id="mkKm">0,0 km</b></div><div><small>Desnivel +</small><b id="mkUp">0 m</b></div><div><small>Máx.</small><b id="mkMax">0 %</b></div></div>
+    <canvas id="mkProf" width="600" height="150"></canvas>
+    <div id="mkClimbs" class="note"></div>
+    <div class="row wrap"><button id="mkUndo">Deshacer</button><button id="mkClear">Borrar</button><button id="mkLoop">Volver a la salida</button><button id="mkBack">Ida y vuelta</button></div>
+    <label class="f">Nombre<input id="mkName" placeholder="Mi ruta"></label>
+    <div class="row wrap"><button id="mkRide" class="pri">Guardar y rodar</button><button id="mkGpx">Descargar GPX</button><button id="mkRoam">Rodada libre desde aquí</button></div>
+    <small class="note" id="mkMsg"></small>
+  </div></div></div>
 <div class="ov hide" id="ovSet">
   <div class="card">
     <h2>Ajustes</h2>
@@ -792,9 +809,11 @@ async function roamPts(d0){
   const P=ROAM.path.slice(i0);const dem=await demEnsure(P);P.forEach(p=>p.ele=dem(p.lat,p.lon));
   return{pts:P.map(p=>({lat:p.lat,lon:p.lon,ele:p.ele})),d0:ROAM.pd[i0]};
 }
-async function roamStart(){
+async function roamStart(la,lo){
   let lat,lon;
-  if(route&&!ROAM.on){lat=route.lat[0];lon=route.lon[0]}
+  if(la!=null){lat=la;lon=lo}
+  else if(!route||ROAM.on){mkOpen();$('#mkMsg').textContent='Mueve el mapa o toca un punto y pulsa «Rodada libre desde aquí».';return}
+  else if(route&&!ROAM.on){lat=route.lat[0];lon=route.lon[0]}
   else{toast('Buscando dónde estás…');try{const p=await new Promise((ok,ko)=>navigator.geolocation.getCurrentPosition(ok,ko,{timeout:10000}));lat=p.coords.latitude;lon=p.coords.longitude}catch(e){loadErr('Para la rodada libre abre antes una ruta (se empieza en su salida) o deja que el navegador sepa tu ubicación.');return}}
   Object.assign(ROAM,{on:false,ways:new Map(),nodes:new Map(),els:[],centers:[],path:[],pd:[],front:null,jx:[],base:0,busy:true,lat0:lat,lon0:lon,kx:Math.cos(lat*D2R)*111320});
   toast('Descargando las carreteras de alrededor (OpenStreetMap)… puede tardar un minuto.',8000);
@@ -2849,7 +2868,74 @@ function finish(complete){
 }
 $('#file').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(f)readFile(f);e.target.value=''});
 $('#bDemo').onclick=()=>{loadErr('');ROAM.on=false;const d=demoGPX();d.demo=1;loadRoute(d)};
-$('#bRoam').onclick=roamStart;
+$('#bRoam').onclick=()=>roamStart();
+/* ---------- creador de rutas: puntos en el mapa, la ruta sigue las carreteras (OSRM de OpenStreetMap, perfil bici) ---------- */
+const MK={map:null,wps:[],legs:[],line:null,marks:[],ele:[],pts:[],busy:false};
+function loadLeaflet(){return new Promise((ok,ko)=>{if(window.L)return ok();const c=document.createElement('link');c.rel='stylesheet';c.href='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css';document.head.appendChild(c);
+  const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';sc.onload=()=>ok();sc.onerror=()=>ko(new Error('No se pudo cargar el mapa'));document.head.appendChild(sc)})}
+async function mkOpen(){
+  $('#ovMk').classList.remove('hide');$('#ovStart').classList.add('hide');
+  try{await loadLeaflet()}catch(e){$('#mkMsg').textContent=e.message;return}
+  if(!MK.map){
+    let c=lsGet('r3d_mkc',null)||(route?[route.lat[0],route.lon[0]]:[38.5986,-0.0517]);
+    MK.map=L.map('mkMap',{zoomControl:true}).setView(c,13);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(MK.map);
+    MK.map.on('click',e=>mkAdd(e.latlng.lat,e.latlng.lng));
+    MK.map.on('moveend',()=>{const c2=MK.map.getCenter();lsSet('r3d_mkc',[c2.lat,c2.lng])});
+  }
+  setTimeout(()=>MK.map.invalidateSize(),60);
+}
+async function mkLeg(a,b){
+  const u=`https://routing.openstreetmap.de/routed-bike/route/v1/driving/${a[1]},${a[0]};${b[1]},${b[0]}?overview=full&geometries=geojson`;
+  for(let k=0;k<3;k++){try{const res=await fetch(u);if(res.ok){const js=await res.json();if(js.routes&&js.routes[0])return js.routes[0].geometry.coordinates.map(c=>[c[1],c[0]])}}catch(e){}await new Promise(r=>setTimeout(r,1500*(k+1)))}
+  $('#mkMsg').textContent='No se pudo calcular el camino por carretera; ese tramo va en línea recta.';return[a,b];
+}
+async function mkAdd(lat,lon,skipDraw){
+  if(MK.busy)return;MK.busy=true;const p=[lat,lon];
+  if(MK.wps.length){const leg=await mkLeg(MK.wps[MK.wps.length-1],p);MK.legs.push(leg);const end=leg[leg.length-1];MK.wps.push(end)}else MK.wps.push(p);
+  MK.busy=false;if(!skipDraw)await mkDraw();
+}
+async function mkDraw(){
+  if(!MK.map)return;MK.marks.forEach(m=>m.remove());MK.marks=[];if(MK.line){MK.line.forEach(l=>l.remove());MK.line=null}
+  MK.wps.forEach((w,i)=>MK.marks.push(L.circleMarker(w,{radius:i?5:7,color:i?'#fff':'#1a9e55',weight:2,fillColor:i===MK.wps.length-1&&i?'#c21f3a':'#ff5a2b',fillOpacity:1}).addTo(MK.map)));
+  const pts=[];MK.legs.forEach((l,i)=>l.forEach((q,k)=>{if(i&&!k)return;pts.push({lat:q[0],lon:q[1]})}));if(!pts.length&&MK.wps[0])pts.push({lat:MK.wps[0][0],lon:MK.wps[0][1]});
+  // altitud real para el perfil
+  let up=0,mx=0,km=0;const D=[0];
+  if(pts.length>1){const dem=await demEnsure(pts);pts.forEach(p=>p.ele=dem(p.lat,p.lon));
+    for(let i=1;i<pts.length;i++){const dx=(pts[i].lon-pts[i-1].lon)*Math.cos(pts[i].lat*D2R)*111320,dz=(pts[i].lat-pts[i-1].lat)*110540;D.push(D[i-1]+Math.hypot(dx,dz))}
+    // pendiente suavizada cada ~100 m para colores y máximo
+    const segs=[];let i0=0;for(let i=1;i<pts.length;i++){if(D[i]-D[i0]>=100||i===pts.length-1){const g=isFinite(pts[i].ele)&&isFinite(pts[i0].ele)?(pts[i].ele-pts[i0].ele)/Math.max(1,D[i]-D[i0]):0;segs.push({a:i0,b:i,g});if(g>0)up+=pts[i].ele-pts[i0].ele;mx=Math.max(mx,g);i0=i}}
+    const col=g=>g>.10?'#7a0f1f':g>.07?'#c21f3a':g>.04?'#ff7a2b':g>.02?'#f2c14e':g<-.02?'#3d9be9':'#4fbf6a';
+    MK.line=segs.map(sg=>L.polyline(pts.slice(sg.a,sg.b+1).map(p=>[p.lat,p.lon]),{color:col(sg.g),weight:6,opacity:.95}).addTo(MK.map));
+    km=D[D.length-1]/1000}
+  MK.pts=pts;MK.D=D;
+  $('#mkKm').textContent=fmt(km,1)+' km';$('#mkUp').textContent=fmt(up)+' m';$('#mkMax').textContent=fmt(mx*100,1)+' %';
+  mkProf();
+}
+function mkProf(){
+  const c=$('#mkProf'),x=c.getContext('2d'),W=c.width,H=c.height,P=MK.pts,D=MK.D;x.clearRect(0,0,W,H);
+  if(!P||P.length<2){$('#mkClimbs').textContent='';return}
+  let lo=1e9,hi=-1e9;P.forEach(p=>{if(isFinite(p.ele)){lo=Math.min(lo,p.ele);hi=Math.max(hi,p.ele)}});if(!(hi>lo))hi=lo+1;
+  const tot=D[D.length-1],X=d=>d/tot*(W-10)+5,Y=e=>H-10-(e-lo)/(hi-lo)*(H-30);
+  x.beginPath();x.moveTo(X(0),H);P.forEach((p,i)=>x.lineTo(X(D[i]),Y(p.ele)));x.lineTo(X(tot),H);x.closePath();x.fillStyle='rgba(255,90,43,.35)';x.fill();
+  x.beginPath();P.forEach((p,i)=>i?x.lineTo(X(D[i]),Y(p.ele)):x.moveTo(X(0),Y(p.ele)));x.strokeStyle='#ff5a2b';x.lineWidth=2;x.stroke();
+  x.fillStyle='#cfd8d3';x.font='20px Barlow,sans-serif';x.fillText(`${Math.round(hi)} m`,8,22);x.fillText(`${Math.round(lo)} m`,8,H-14);
+  try{const r=buildRoute(P.map(p=>({lat:p.lat,lon:p.lon,ele:p.ele})),'x');$('#mkClimbs').innerHTML=r.climbs.length?'Subidas: '+r.climbs.map(c=>`${esc(c.name)} · ${fmt((c.d1-c.d0)/1000,1)} km al ${fmt(c.avg*100,1)} %`).join(' · '):''}catch(e){$('#mkClimbs').textContent=''}
+}
+function mkPts(){return MK.pts.filter(p=>isFinite(p.ele))}
+$('#bMk').onclick=mkOpen;$('#mkClose').onclick=()=>{$('#ovMk').classList.add('hide');if(!route)$('#ovStart').classList.remove('hide')};
+$('#mkUndo').onclick=async()=>{if(MK.busy)return;MK.wps.pop();MK.legs.pop();if(!MK.wps.length)MK.legs=[];await mkDraw()};
+$('#mkClear').onclick=async()=>{MK.wps=[];MK.legs=[];await mkDraw()};
+$('#mkLoop').onclick=async()=>{if(MK.wps.length<2)return;await mkAdd(MK.wps[0][0],MK.wps[0][1])};
+$('#mkBack').onclick=async()=>{if(MK.wps.length<2||MK.busy)return;const back=MK.legs.slice().reverse().map(l=>l.slice().reverse());const ws=MK.wps.slice(0,-1).reverse();MK.legs.push(...back);MK.wps.push(...ws);await mkDraw()};
+$('#mkGo').onclick=async()=>{const q=$('#mkQ').value.trim();if(!q||!MK.map)return;try{const res=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=es&q='+encodeURIComponent(q));const js=await res.json();if(js[0])MK.map.setView([+js[0].lat,+js[0].lon],14);else $('#mkMsg').textContent='No he encontrado ese sitio.'}catch(e){$('#mkMsg').textContent='No se pudo buscar ahora.'}};
+$('#mkQ').addEventListener('keydown',e=>{if(e.key==='Enter')$('#mkGo').click()});
+$('#mkRide').onclick=()=>{const P=mkPts();if(P.length<2){$('#mkMsg').textContent='Añade al menos dos puntos.';return}const nm=$('#mkName').value.trim()||'Mi ruta '+new Date().toLocaleDateString('es-ES');
+  $('#ovMk').classList.add('hide');$('#ovStart').classList.remove('hide');loadRoute({name:nm,src:'creada',pts:P.map(p=>({lat:p.lat,lon:p.lon,ele:p.ele}))})};
+$('#mkGpx').onclick=()=>{const P=mkPts();if(P.length<2)return;const nm=$('#mkName').value.trim()||'Mi ruta';
+  const g=`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Rodillo3D" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>${esc(nm)}</name><trkseg>\n`+P.map(p=>`<trkpt lat="${p.lat.toFixed(6)}" lon="${p.lon.toFixed(6)}"><ele>${p.ele.toFixed(1)}</ele></trkpt>`).join('\n')+'\n</trkseg></trk></gpx>';
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([g],{type:'application/gpx+xml'}));a.download=nm.replace(/[^\wáéíóúñü -]/gi,'')+'.gpx';a.click()};
+$('#mkRoam').onclick=()=>{if(!MK.map)return;const c=MK.wps[0]?{lat:MK.wps[0][0],lng:MK.wps[0][1]}:MK.map.getCenter();$('#ovMk').classList.add('hide');$('#ovStart').classList.remove('hide');roamStart(c.lat,c.lng)};
 $('#bRoute').onclick=()=>{S.run=false;$('#bGo').textContent=route?'Seguir':'Empezar';$('#ovEnd').classList.add('hide');$('#ovStart').classList.remove('hide')};
 $('#bStart').onclick=start;
 $('#bGo').onclick=()=>{if(!S.run&&S.t===0)start();else togglePause()};
