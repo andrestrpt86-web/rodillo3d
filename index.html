@@ -1331,7 +1331,7 @@ function drawHud(now){
   const gE=$('#hG');gE.textContent=`${fmt(p.g*100,1)} %`;gE.style.color=gradeCol(p.g);
   const ps=+set.psm?`Potencia ${set.psm} s`:'Potencia';$('#srcLbl').textContent=S.src==='teclado'?ps+' (teclado)':ps+' (rodillo)';
   $('#pwr').classList.toggle('hide',S.src!=='teclado'||!route);
-  $('#gearw').classList.toggle('hide',!(set.vshift&&route&&!(wkCur()&&set.erg&&BT.cp)));$('#gNum').textContent=set.gear+1;$('#gTxt').textContent=gearLabel(set.gear);
+  $('#gearw').classList.toggle('hide',!(set.vshift&&route&&!(wkCur()&&set.erg&&BT.cp)));$('#gNum').textContent=set.gear+1;$('#gTxt').textContent=gearLabel(set.gear)+(BT.cp&&BT.vsG!=null&&set.shiftMode!=='pend'?' · rodillo '+(BT.vsG*100).toFixed(1).replace('.',',')+' %':'');
   puPanel();
   $('#draft').classList.toggle('hide',!(S.draft&&S.run));if(S.draft)$('#draft').textContent=`A rueda −${Math.round((1-S.draft)*100)} % de aire`;
   const gw=$('#hGw');if(GH.data&&route){gw.classList.remove('hide');const gg=ghostGap(),el=$('#hGh');if(gg==null){el.textContent='llegó';el.style.color=''}else{el.textContent=(gg>0?'+':'−')+tfmt(Math.abs(gg));el.style.color=gg>0?'#ff8a6b':'#46d98a'}}else gw.classList.add('hide');
@@ -1559,8 +1559,10 @@ function sendGrade(now){
     const pu=PU.active&&PU.until>S.t?PU.active:null,k=GEARS[set.gear]/((+set.ring||50)/14),crr=crrAt(S.dist);
     const fresh=now-(S.tS||0)<2500&&S.sIn>0;let vw=fresh?S.sIn/3.6:S.v/k;BT.vw=BT.vw==null?vw:BT.vw+(vw-BT.vw)*.35;vw=Math.max(0,BT.vw);
     const m=set.rider+bikeKg()-(pu==='pluma'?8:0),th=Math.atan(at(route,S.dist).g*set.diff/100),vv=vw*k,cda=myCdA()*(S.draft||1)*(pu==='aero'?.75:1);
-    const Fv=m*9.81*(crr*Math.cos(th)+Math.sin(th))+.5*1.225*cda*vv*vv,Ft=k*Fv,CW=.51,CRR=.004,M=set.rider+bikeKg();
-    const gs=Math.max(-.1,Math.min(.2,(Ft-.5*CW*vw*vw)/(M*9.81)-CRR));
+    // Se manda viento 0 para que el rodillo no sume su propio aire: así toda la fuerza va en la pendiente y
+    // casi ninguna marcha cae por debajo de 0 % (por debajo el KICKR se queda en su mínimo y todas las marchas se notan igual).
+    const Fv=m*9.81*(crr*Math.cos(th)+Math.sin(th))+.5*1.225*cda*vv*vv,Ft=k*Fv,CW=0,CRR=.004,M=set.rider+bikeKg();
+    const gs=Math.max(-.1,Math.min(.2,Ft/(M*9.81)-CRR));
     const v=Math.round(gs*1000)*10,key='cog'+v;BT.vsG=gs;
     if(key===BT.lastG&&now-BT.lastSend<5000)return;if(now-BT.lastSend<900)return;
     BT.lastG=key;BT.lastSend=now;const b=new DataView(new ArrayBuffer(7));b.setUint8(0,0x11);b.setInt16(1,0,true);b.setInt16(3,v,true);b.setUint8(5,Math.round(CRR*10000));b.setUint8(6,Math.round(CW*100));const cp=BT.cp;btq(()=>write(cp,b.buffer));return;
