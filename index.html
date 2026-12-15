@@ -812,6 +812,8 @@ function roamExtend(upto){
       opts.forEach((o,q)=>{const X=ROAM.ways.get(o.w),nx=X.n[o.i+o.dir]??X.n[o.i],ga=G&&o.hd?Math.acos(Math.max(-1,Math.min(1,o.hd[0]*G[0]+o.hd[1]*G[1]))):0;
         const cur=ROAM.ways.get(f.w),same=o.w===f.w||(cur&&cur.name&&X.name===cur.name&&!/sin nombre|^calle$|^carretera$/.test(cur.name));
         o.sc=Math.abs(o.ang)*.6+ga*.9-(same?.45:0)-o.rank*.18-(o.rank>=4?.35:0)+(vis.has(nx)?2.5:0)+(o.ring&&o.ring.some(id=>vis.has(id))&&vis.has(nx)?1:0)});pick=opts.reduce((b,o,q)=>o.sc<opts[b].sc?q:b,0);
+      // regla fija: si vas por una carretera y puedes seguir por una carretera casi recta (no visitada), sigues por ella
+      {const cur=ROAM.ways.get(f.w),cr=cur?RW_RANK[cur.hw]||1:0;if(cr>=4){let bq=-1,ba=9;opts.forEach((o,q)=>{const X=ROAM.ways.get(o.w),nx=X.n[o.i+o.dir]??X.n[o.i];if(o.ring||vis.has(nx))return;const r2=RW_RANK[X.hw]||1;if(r2<4||Math.abs(o.ang)>.7)return;const a2=Math.abs(o.ang)-(X.name&&X.name===cur.name?.3:0);if(a2<ba){ba=a2;bq=q}});if(bq>=0)pick=bq}}
       const prev=ROAM.jx.find(j=>j.nid===nid&&Math.abs(j.d-ROAM.pd[ROAM.pd.length-1])<1);if(prev&&prev.pick!=null&&prev.pick<opts.length)pick=prev.pick;
       if(!prev)ROAM.jx.push({nid,d:ROAM.pd[ROAM.pd.length-1],opts,pick,auto:true})}
     const o=opts[pick];f=roamApply(o)}
