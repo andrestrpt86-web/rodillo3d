@@ -807,7 +807,8 @@ function roamExtend(upto){
       // en automático: lo más recto, pero evitando calles por las que ya has pasado (si no, en un casco antiguo darías vueltas a la manzana)
       const vis=new Set(ROAM.path.slice(-1500).map(p=>p.id));
       // y manteniendo el rumbo general (el de tu última elección): así sale de los pueblos en vez de dar vueltas
-      const G=ROAM.goal;
+      // rumbo = hacia dónde has ido en el último kilómetro y pico (o lo que elegiste al principio)
+      let G=ROAM.goal;{const L=ROAM.pd.length-1,dE=ROAM.pd[L];if(dE>600){let k0=L;while(k0>0&&dE-ROAM.pd[k0]<1200)k0--;const a2=ROAM.path[k0],b2=ROAM.path[L],[x1,z1]=rxy(a2.lat,a2.lon),[x2,z2]=rxy(b2.lat,b2.lon),l2=Math.hypot(x2-x1,z2-z1);if(l2>300)G=[(x2-x1)/l2,(z2-z1)/l2]}}
       opts.forEach((o,q)=>{const X=ROAM.ways.get(o.w),nx=X.n[o.i+o.dir]??X.n[o.i],ga=G&&o.hd?Math.acos(Math.max(-1,Math.min(1,o.hd[0]*G[0]+o.hd[1]*G[1]))):0;
         const cur=ROAM.ways.get(f.w),same=o.w===f.w||(cur&&cur.name&&X.name===cur.name&&!/sin nombre|^calle$|^carretera$/.test(cur.name));
         o.sc=Math.abs(o.ang)*.6+ga*.9-(same?.45:0)-o.rank*.18-(o.rank>=4?.35:0)+(vis.has(nx)?2.5:0)+(o.ring&&o.ring.some(id=>vis.has(id))&&vis.has(nx)?1:0)});pick=opts.reduce((b,o,q)=>o.sc<opts[b].sc?q:b,0);
