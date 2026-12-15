@@ -755,7 +755,9 @@ const RW_OK=/^(trunk|primary|secondary|tertiary|unclassified|residential|living_
 const RW_RANK={trunk:6,primary:6,secondary:5,tertiary:4,unclassified:3,residential:3,living_street:2,road:3,service:1,track:1,cycleway:2};
 const rxy=(la,lo)=>[(lo-ROAM.lon0)*ROAM.kx,-(la-ROAM.lat0)*110540];
 async function roamFetch(lat,lon,onRetry){
-  const js=await overpass(`[out:json][timeout:90];way(around:9000,${lat.toFixed(5)},${lon.toFixed(5)})[highway~"^(primary|secondary|tertiary|primary_link|secondary_link|tertiary_link)$"];out body geom qt;`,90000,onRetry);
+  // carreteras (nacionales, autonómicas tipo CV, comarcales) y calles de los pueblos; fuera caminos, pistas, autopistas y autovías
+  const A=`around:6500,${lat.toFixed(5)},${lon.toFixed(5)}`;
+  const js=await overpass(`[out:json][timeout:90];(way(${A})[highway~"^(primary|secondary|tertiary|primary_link|secondary_link|tertiary_link|residential|living_street)$"];way(${A})[highway=unclassified][ref];);out body geom qt;`,90000,onRetry);
   if(!js)return false;ROAM.centers.push([lat,lon]);
   for(const w of js.elements){if(w.type!=='way'||!w.nodes||!w.geometry||ROAM.ways.has(w.id))continue;if(w.tags&&(w.tags.access==='private'||w.tags.area==='yes'))continue;
     ROAM.ways.set(w.id,{id:w.id,n:w.nodes,hw:(w.tags.highway||'').replace('_link',''),name:w.tags.name||w.tags.ref||''});ROAM.els.push(w);
@@ -817,7 +819,7 @@ async function roamStart(la,lo){
   else if(route&&!ROAM.on){lat=route.lat[0];lon=route.lon[0]}
   else{toast('Buscando dónde estás…');try{const p=await new Promise((ok,ko)=>navigator.geolocation.getCurrentPosition(ok,ko,{timeout:10000}));lat=p.coords.latitude;lon=p.coords.longitude}catch(e){loadErr('Para la rodada libre abre antes una ruta (se empieza en su salida) o deja que el navegador sepa tu ubicación.');return}}
   Object.assign(ROAM,{on:false,ways:new Map(),nodes:new Map(),els:[],centers:[],path:[],pd:[],front:null,jx:[],base:0,busy:true,lat0:lat,lon0:lon,kx:Math.cos(lat*D2R)*111320});
-  toast('Descargando las carreteras principales de alrededor (OpenStreetMap)… puede tardar un minuto.',8000);
+  toast('Descargando las carreteras y calles de alrededor (OpenStreetMap)… puede tardar un minuto.',8000);
   if(!await roamFetch(lat,lon,n=>toast(`OpenStreetMap está saturado; reintento ${n} de 3…`,6000))||!ROAM.ways.size){ROAM.busy=false;loadErr('No se pudieron descargar las carreteras de la zona. Prueba otra vez en un rato.');return}
   // nodo más cercano de una carretera normal
   let best=null,bd=1e9;const [sx,sz]=rxy(lat,lon);
@@ -846,7 +848,7 @@ let roamShown=null;
 function roamTick(){
   if(!ROAM.on||!route)return;const pos=roamPos();
   // descargar más carreteras al alejarse
-  const fr=ROAM.path[ROAM.path.length-1];if(fr&&!ROAM.fetching&&ROAM.centers.every(c=>{const [x1,z1]=rxy(c[0],c[1]),[x2,z2]=rxy(fr.lat,fr.lon);return Math.hypot(x2-x1,z2-z1)>6000})){ROAM.fetching=true;roamFetch(fr.lat,fr.lon).then(()=>{ROAM.fetching=false;if(!ROAM.front){ROAM.front=null}})}
+  const fr=ROAM.path[ROAM.path.length-1];if(fr&&!ROAM.fetching&&ROAM.centers.every(c=>{const [x1,z1]=rxy(c[0],c[1]),[x2,z2]=rxy(fr.lat,fr.lon);return Math.hypot(x2-x1,z2-z1)>4000})){ROAM.fetching=true;roamFetch(fr.lat,fr.lon).then(()=>{ROAM.fetching=false;if(!ROAM.front){ROAM.front=null}})}
   if(ROAM.pd[ROAM.pd.length-1]<pos+5000&&ROAM.front)roamExtend(pos+6000);
   if(!ROAM.busy&&route.total-S.dist<1800&&ROAM.pd[ROAM.pd.length-1]>roamPos()+route.total-S.dist+300)roamRebuild();
   // siguiente cruce con varias salidas
