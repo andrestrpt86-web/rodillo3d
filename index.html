@@ -3201,7 +3201,7 @@ function frame(now){
   if(now-labT>1000){labT=now;bots.forEach(b=>{if(b.m.g.visible&&b.lab.visible)drawLabel(b)})}
   if(renderer)renderer.render(scene,cam);
 }
-window.__rodillo={get TRF(){return TRF},uTurn,lapDone,get ONC(){return ONC},me:()=>me,get scene(){return scene},rideFit,b64,rideImage,sendGrade,props:()=>props2,clickMsg,liveSave,zwoToText,loadHTML,WK,GEARS,get BT(){return BT},S,set,ST,get route(){return route},get bots(){return bots},loadRoute,demoGPX,start,physics,updateScene,tcx,at,finish,uploadStrava,stravaStatus};
+window.__rodillo={get ROAM(){return ROAM},get TRF(){return TRF},uTurn,lapDone,get ONC(){return ONC},me:()=>me,get scene(){return scene},rideFit,b64,rideImage,sendGrade,props:()=>props2,clickMsg,liveSave,zwoToText,loadHTML,WK,GEARS,get BT(){return BT},S,set,ST,get route(){return route},get bots(){return bots},loadRoute,demoGPX,start,physics,updateScene,tcx,at,finish,uploadStrava,stravaStatus};
 requestAnimationFrame(frame);
 }
 </script>
