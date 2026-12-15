@@ -757,9 +757,9 @@ const rxy=(la,lo)=>[(lo-ROAM.lon0)*ROAM.kx,-(la-ROAM.lat0)*110540];
 async function roamFetch(lat,lon,onRetry){
   // carreteras (nacionales, autonómicas tipo CV, comarcales) y calles de los pueblos; fuera caminos, pistas, autopistas y autovías
   const A=`around:6500,${lat.toFixed(5)},${lon.toFixed(5)}`;
-  const js=await overpass(`[out:json][timeout:90];(way(${A})[highway~"^(primary|secondary|tertiary|primary_link|secondary_link|tertiary_link|residential|living_street)$"];way(${A})[highway=unclassified][ref];);out body geom qt;`,90000,onRetry);
+  const js=await overpass(`[out:json][timeout:90];(way(${A})[highway~"^(primary|secondary|tertiary|primary_link|secondary_link|tertiary_link|residential|living_street)$"];way(${A})[highway=unclassified][ref];way(${A})[highway~"^(trunk|trunk_link)$"][motorroad!=yes][bicycle!=no];);out body geom qt;`,90000,onRetry);
   if(!js)return false;ROAM.centers.push([lat,lon]);
-  for(const w of js.elements){if(w.type!=='way'||!w.nodes||!w.geometry||ROAM.ways.has(w.id))continue;if(w.tags&&(w.tags.access==='private'||w.tags.area==='yes'))continue;
+  for(const w of js.elements){if(w.type!=='way'||!w.nodes||!w.geometry||ROAM.ways.has(w.id))continue;if(w.tags&&(w.tags.access==='private'||w.tags.area==='yes'||w.tags.bicycle==='no'||w.tags.motorroad==='yes'||/^(motorway|motorway_link)$/.test(w.tags.highway)))continue;
     const t=w.tags,hw=(t.highway||'').replace('_link','');
     ROAM.ways.set(w.id,{id:w.id,n:w.nodes,hw,ow:t.oneway==='yes'||t.oneway==='1'||t.junction==='roundabout'||t.junction==='circular'?1:t.oneway==='-1'?-1:0,rb:t.junction==='roundabout'||t.junction==='circular',
       name:t.name||t.ref||(t.junction==='roundabout'?'rotonda':/_link/.test(t.highway)?'enlace':hw==='residential'||hw==='living_street'?'calle sin nombre':'carretera')});ROAM.els.push(w);
