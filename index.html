@@ -754,17 +754,43 @@ const ROAM={on:false,ways:new Map(),nodes:new Map(),els:[],centers:[],path:[],pd
 const RW_OK=/^(trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|track|cycleway|road|primary_link|secondary_link|tertiary_link)$/;
 const RW_RANK={trunk:6,primary:6,secondary:5,tertiary:4,unclassified:3,residential:3,living_street:2,road:3,service:1,track:1,cycleway:2};
 const rxy=(la,lo)=>[(lo-ROAM.lon0)*ROAM.kx,-(la-ROAM.lat0)*110540];
+// ---- descarga de carreteras para la rodada libre, con caché en el dispositivo ----
+const RQ_MAIN=(around)=>`(way(${around})[highway~"^(primary|secondary|tertiary)$"];way(${around})[highway=trunk][motorroad!=yes][bicycle!=no];);`;
+const RQ_ST=(bb)=>`(way(${bb})[highway~"^(residential|living_street)$"];way(${bb})[highway=unclassified][ref];);`;
+const trimEls=els=>els.filter(w=>w.type==='way'&&w.geometry).map(w=>({type:'way',id:w.id,nodes:w.nodes,geometry:w.geometry.map(g=>({lat:+g.lat.toFixed(6),lon:+g.lon.toFixed(6)})),tags:{highway:w.tags.highway,name:w.tags.name,ref:w.tags.ref,oneway:w.tags.oneway,junction:w.tags.junction,access:w.tags.access,bicycle:w.tags.bicycle,motorroad:w.tags.motorroad}}));
+const kmBetween=(a,b)=>Math.hypot((a[1]-b[1])*Math.cos(a[0]*D2R)*111.32,(a[0]-b[0])*110.54);
+const TILE=[.06,.08],tileOf=(la,lo)=>[Math.floor(la/TILE[0]),Math.floor(lo/TILE[1])],tileId=t=>'roamS_'+t[0]+'_'+t[1],tileBB=t=>`${(t[0]*TILE[0]).toFixed(4)},${(t[1]*TILE[1]).toFixed(4)},${((t[0]+1)*TILE[0]).toFixed(4)},${((t[1]+1)*TILE[1]).toFixed(4)}`;
+async function cGet(id,days){try{const c=await dbGet('ext',id);if(c&&c.els&&Date.now()-c.t<days*864e5)return c}catch(e){}return null}
+async function cPut(id,els,extra){try{await dbPut('ext',Object.assign({id,t:Date.now(),els:trimEls(els)},extra||{}))}catch(e){console.warn('cache',e)}}
+async function streetTile(t,onRetry){const id=tileId(t),c=await cGet(id,90);if(c)return c.els;
+  const js=await overpass(`[out:json][timeout:90];${RQ_ST(tileBB(t))}out body geom qt;`,90000,onRetry);if(!js)return null;await cPut(id,js.elements);return trimEls(js.elements)}
 async function roamDownload(lat,lon,onRetry){
-  // carreteras (nacionales, autonómicas tipo CV, comarcales) y calles de los pueblos; fuera caminos, pistas, autopistas y autovías
-  const A=`around:3500,${lat.toFixed(5)},${lon.toFixed(5)}`,B=`around:15000,${lat.toFixed(5)},${lon.toFixed(5)}`;
-  // se guardan en el dispositivo por zonas (~2 km): la próxima vez en la misma zona no hace falta OpenStreetMap
-  const ck='roam3_'+(Math.round(lat*50)/50).toFixed(2)+'_'+(Math.round(lon*50)/50).toFixed(2);let js=null;
-  try{const c=await dbGet('ext',ck);if(c&&c.els&&Date.now()-c.t<60*864e5)js={elements:c.els,cached:true}}catch(e){}
-  // carreteras en 15 km (para no quedarte sin carretera al seguir recto) y calles solo cerca (3,5 km)
-  if(!js)js=await overpass(`[out:json][timeout:120];(way(${B})[highway~"^(primary|secondary|tertiary)$"];way(${B})[highway=trunk][motorroad!=yes][bicycle!=no];way(${A})[highway~"^(residential|living_street)$"];way(${A})[highway=unclassified][ref];);out body geom qt;`,120000,onRetry);
-
-  if(js&&!js.cached)try{await dbPut('ext',{id:ck,t:Date.now(),els:js.elements.filter(w=>w.type==='way').map(w=>({type:'way',id:w.id,nodes:w.nodes,geometry:w.geometry.map(g=>({lat:+g.lat.toFixed(6),lon:+g.lon.toFixed(6)})),tags:{highway:w.tags.highway,name:w.tags.name,ref:w.tags.ref,oneway:w.tags.oneway,junction:w.tags.junction,access:w.tags.access,bicycle:w.tags.bicycle,motorroad:w.tags.motorroad}}))})}catch(e){console.warn('cache',e)}
-  return js;
+  // carreteras: de la zona habitual (50 km, ya guardada) o 15 km alrededor; calles: cuadrículas de ~7 km que tocan los 3,5 km de alrededor
+  let main=null;const h=lsGet('r3d_roamHome');
+  if(h){const c=await cGet('roamM',60);if(c&&c.home&&kmBetween(c.home,h)<3&&kmBetween(c.home,[lat,lon])<42)main=c.els}
+  if(!main){const id='roamM15_'+(Math.round(lat*50)/50).toFixed(2)+'_'+(Math.round(lon*50)/50).toFixed(2),c=await cGet(id,60);
+    if(c)main=c.els;else{const js=await overpass(`[out:json][timeout:120];${RQ_MAIN(`around:15000,${lat.toFixed(5)},${lon.toFixed(5)}`)}out body geom qt;`,120000,onRetry);if(js){main=trimEls(js.elements);await cPut(id,js.elements)}}}
+  const st=[],t0=tileOf(lat-.032,lon-.04),t1=tileOf(lat+.032,lon+.04);
+  for(let a=t0[0];a<=t1[0];a++)for(let b=t0[1];b<=t1[1];b++){const e=await streetTile([a,b],onRetry);if(e)st.push(...e)}
+  if(!main&&!st.length)return null;
+  return{elements:[...(main||[]),...st]};
+}
+// zona habitual: carreteras a 50 km en una descarga, y calles por cuadrículas poco a poco (las más cercanas primero)
+let prefetchBusy=false;
+async function roamPrefetch(maxTiles=8){
+  if(prefetchBusy)return;const h=lsGet('r3d_roamHome');if(!h)return;prefetchBusy=true;
+  try{
+    const c=await cGet('roamM',30);
+    if(!(c&&c.home&&kmBetween(c.home,h)<3)){const js=await overpass(`[out:json][timeout:180];${RQ_MAIN(`around:50000,${h[0].toFixed(5)},${h[1].toFixed(5)}`)}out body geom qt;`,180000);
+      if(js){await cPut('roamM',js.elements,{home:h});toast('Zona habitual guardada: carreteras en 50 km para la rodada libre.',5000)}}
+    const T=[],c0=tileOf(h[0],h[1]),rl=Math.ceil(50/6.6),rc=Math.ceil(50/7);
+    for(let a=-rl;a<=rl;a++)for(let b=-rc;b<=rc;b++){const t=[c0[0]+a,c0[1]+b],ct=[(t[0]+.5)*TILE[0],(t[1]+.5)*TILE[1]],d=kmBetween(h,ct);if(d<=52)T.push({t,d})}
+    T.sort((x,y)=>x.d-y.d);let n=0;
+    for(const {t} of T){if(n>=maxTiles)break;if(await cGet(tileId(t),90))continue;if(ROAM.on&&ROAM.busy)break;
+      const e=await streetTile(t);if(!e)break;n++;await new Promise(r=>setTimeout(r,8000))}
+    const done=(await Promise.all(T.map(x=>cGet(tileId(x.t),90)))).filter(Boolean).length;lsSet('r3d_homeProg',[done,T.length]);
+  }catch(e){console.warn(e)}
+  prefetchBusy=false;
 }
 async function roamFetch(lat,lon,onRetry){
   const js=await roamDownload(lat,lon,onRetry);
@@ -877,7 +903,7 @@ async function roamStart(la,lo){
   else if(!route||ROAM.on){mkOpen();$('#mkMsg').textContent='Mueve el mapa o toca un punto y pulsa «Rodada libre desde aquí».';return}
   else if(route&&!ROAM.on){lat=route.lat[0];lon=route.lon[0]}
   else{toast('Buscando dónde estás…');try{const p=await new Promise((ok,ko)=>navigator.geolocation.getCurrentPosition(ok,ko,{timeout:10000}));lat=p.coords.latitude;lon=p.coords.longitude}catch(e){loadErr('Para la rodada libre abre antes una ruta (se empieza en su salida) o deja que el navegador sepa tu ubicación.');return}}
-  lsSet('r3d_roamHome',[lat,lon]);
+  {const h=lsGet('r3d_roamHome');if(!h||kmBetween(h,[lat,lon])>45)lsSet('r3d_roamHome',[lat,lon])}
   Object.assign(ROAM,{goal:null,on:false,ways:new Map(),nodes:new Map(),els:[],centers:[],path:[],pd:[],front:null,jx:[],base:0,busy:true,lat0:lat,lon0:lon,kx:Math.cos(lat*D2R)*111320});
   toast('Descargando las carreteras y calles de alrededor (OpenStreetMap)… puede tardar un minuto.',8000);
   if(!await roamFetch(lat,lon,n=>toast(`OpenStreetMap está saturado; reintento ${n} de 3…`,6000))||!ROAM.ways.size){ROAM.busy=false;loadErr('No se pudieron descargar las carreteras de la zona. Prueba otra vez en un rato.');return}
@@ -2948,8 +2974,7 @@ $('#file').addEventListener('change',e=>{const f=e.target.files&&e.target.files[
 $('#bDemo').onclick=()=>{loadErr('');ROAM.on=false;const d=demoGPX();d.demo=1;loadRoute(d)};
 $('#bRoam').onclick=()=>roamStart();
 // descarga en segundo plano la zona donde sueles empezar la rodada libre (si no está guardada o tiene más de 30 días)
-setTimeout(async()=>{try{const h=lsGet('r3d_roamHome');if(!h)return;const ck='roam3_'+(Math.round(h[0]*50)/50).toFixed(2)+'_'+(Math.round(h[1]*50)/50).toFixed(2);
-  const c=await dbGet('ext',ck);if(c&&Date.now()-c.t<30*864e5)return;await roamDownload(h[0],h[1])}catch(e){}},20000);
+setTimeout(()=>roamPrefetch(8),20000);
 /* ---------- creador de rutas: puntos en el mapa, la ruta sigue las carreteras (Valhalla de FOSSGIS, perfil bici de carretera; reserva OSRM) ---------- */
 const MK={map:null,wps:[],legs:[],line:null,marks:[],ele:[],pts:[],busy:false};
 function loadLeaflet(){return new Promise((ok,ko)=>{if(window.L)return ok();const c=document.createElement('link');c.rel='stylesheet';c.href='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css';document.head.appendChild(c);
