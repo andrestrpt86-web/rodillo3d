@@ -817,8 +817,11 @@ function roamExtend(upto){
     const last=!cl&&(k+f.dir<0||k+f.dir>=W.n.length),isJ=nd.w.length>1||last;
     if(!isJ){f={w:f.w,i:k,dir:f.dir};continue}
     const pv=ROAM.path.length>1?ROAM.path[ROAM.path.length-2].id:W.n[k-f.dir],h=rHead(pv,nid),opts=roamOpts(nid,h,f.w,f.dir);
-    if(!opts.length){ // calle sin salida: media vuelta
-      f={w:f.w,i:k,dir:-f.dir};continue}
+    if(!opts.length){
+      // ¿es el borde de lo descargado? entonces se espera a la siguiente descarga en vez de dar media vuelta
+      const far=ROAM.centers.every(c=>{const [x1,z1]=rxy(c[0],c[1]),[x2,z2]=rxy(nd.lat,nd.lon);return Math.hypot(x2-x1,z2-z1)>2500});
+      if(far){ROAM.need=[nd.lat,nd.lon];ROAM.path.pop();ROAM.pd.pop();f={w:f.w,i:k-f.dir,dir:f.dir};break}
+      f={w:f.w,i:k,dir:-f.dir};continue} // calle sin salida: media vuelta
     let pick=0;
     if(opts.length>1||opts[0].ring){
       // en automático: lo más recto, pero evitando calles por las que ya has pasado (si no, en un casco antiguo darías vueltas a la manzana)
@@ -890,6 +893,7 @@ let roamShown=null;
 function roamTick(){
   if(!ROAM.on||!route)return;const pos=roamPos();
   // descargar más carreteras al alejarse
+  if(ROAM.need&&!ROAM.fetching){const [la,lo]=ROAM.need;ROAM.need=null;ROAM.fetching=true;roamFetch(la,lo).then(()=>{ROAM.fetching=false})}
   const fr=ROAM.path[ROAM.path.length-1];if(fr&&!ROAM.fetching&&ROAM.centers.every(c=>{const [x1,z1]=rxy(c[0],c[1]),[x2,z2]=rxy(fr.lat,fr.lon);return Math.hypot(x2-x1,z2-z1)>3000})){ROAM.fetching=true;roamFetch(fr.lat,fr.lon).then(()=>{ROAM.fetching=false;if(!ROAM.front){ROAM.front=null}})}
   if(ROAM.pd[ROAM.pd.length-1]<pos+5000&&ROAM.front)roamExtend(pos+6000);
   if(!ROAM.busy&&route.total-S.dist<1800&&ROAM.pd[ROAM.pd.length-1]>roamPos()+route.total-S.dist+300)roamRebuild();
