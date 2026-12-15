@@ -760,7 +760,9 @@ async function roamFetch(lat,lon,onRetry){
   const js=await overpass(`[out:json][timeout:90];(way(${A})[highway~"^(primary|secondary|tertiary|primary_link|secondary_link|tertiary_link|residential|living_street)$"];way(${A})[highway=unclassified][ref];);out body geom qt;`,90000,onRetry);
   if(!js)return false;ROAM.centers.push([lat,lon]);
   for(const w of js.elements){if(w.type!=='way'||!w.nodes||!w.geometry||ROAM.ways.has(w.id))continue;if(w.tags&&(w.tags.access==='private'||w.tags.area==='yes'))continue;
-    ROAM.ways.set(w.id,{id:w.id,n:w.nodes,hw:(w.tags.highway||'').replace('_link',''),name:w.tags.name||w.tags.ref||''});ROAM.els.push(w);
+    const t=w.tags,hw=(t.highway||'').replace('_link','');
+    ROAM.ways.set(w.id,{id:w.id,n:w.nodes,hw,ow:t.oneway==='yes'||t.oneway==='1'||t.junction==='roundabout'||t.junction==='circular'?1:t.oneway==='-1'?-1:0,rb:t.junction==='roundabout'||t.junction==='circular',
+      name:t.name||t.ref||(t.junction==='roundabout'?'rotonda':/_link/.test(t.highway)?'enlace':hw==='residential'||hw==='living_street'?'calle sin nombre':'carretera')});ROAM.els.push(w);
     w.nodes.forEach((id,k)=>{let nd=ROAM.nodes.get(id);if(!nd)ROAM.nodes.set(id,nd={lat:w.geometry[k].lat,lon:w.geometry[k].lon,w:[]});nd.w.push(w.id)})}
   return true;
 }
@@ -768,11 +770,13 @@ function rHead(a,b){const A=ROAM.nodes.get(a),B=ROAM.nodes.get(b),[x1,z1]=rxy(A.
 // salidas posibles en un nodo viniendo con dirección h (sin volver por donde vienes)
 function roamOpts(nid,h,fromW,fromDir){
   const out=[];for(const wid of ROAM.nodes.get(nid).w){const W=ROAM.ways.get(wid);for(let k=0;k<W.n.length;k++){if(W.n[k]!==nid)continue;
-    for(const dir of[1,-1]){const j=k+dir;if(j<0||j>=W.n.length)continue;if(wid===fromW&&dir===-fromDir)continue;
+    for(const dir of[1,-1]){let j=k+dir;if(W.rb&&W.n[0]===W.n[W.n.length-1]){if(j<0)j=W.n.length-2;if(j>=W.n.length)j=1}if(j<0||j>=W.n.length)continue;if(wid===fromW&&dir===-fromDir)continue;if(W.ow&&dir!==W.ow)continue;
       const [hx,hz]=rHead(nid,W.n[j]),ang=Math.atan2(h[0]*hz-h[1]*hx,h[0]*hx+h[1]*hz);
       // ang > 0: giro a la derecha (en este sistema z va hacia el sur)
-      out.push({w:wid,i:k,dir,ang,name:W.name,rank:RW_RANK[W.hw]||1})}}}
-  return out;
+      out.push({w:wid,i:k,dir,ang,name:W.name,rank:(RW_RANK[W.hw]||1)+(W.rb?2:0)})}}}
+  // quitar salidas repetidas (misma dirección): calles dobles, rotondas…
+  out.sort((a,b)=>b.rank-a.rank);const res=[];for(const o of out)if(!res.some(q=>Math.abs(q.ang-o.ang)<.3))res.push(o);
+  return res;
 }
 function roamLabel(o){const a=o.ang*180/Math.PI;return Math.abs(a)<30?['↑','Recto']:a>0?(a>120?['↪','Muy a la dcha.']:['↱','Derecha']):(a<-120?['↩','Muy a la izda.']:['↰','Izquierda'])}
 function roamPush(nid){const nd=ROAM.nodes.get(nid),L=ROAM.path.length;if(L){const p=ROAM.path[L-1];if(p.id===nid)return;const [x1,z1]=rxy(p.lat,p.lon),[x2,z2]=rxy(nd.lat,nd.lon);ROAM.pd.push(ROAM.pd[L-1]+Math.hypot(x2-x1,z2-z1))}else ROAM.pd.push(0);ROAM.path.push({id:nid,lat:nd.lat,lon:nd.lon})}
@@ -780,11 +784,11 @@ function roamPush(nid){const nd=ROAM.nodes.get(nid),L=ROAM.path.length;if(L){con
 function roamExtend(upto){
   let f=ROAM.front,guard=0;
   while(f&&ROAM.pd[ROAM.pd.length-1]<upto&&guard++<20000){
-    const W=ROAM.ways.get(f.w);let k=f.i+f.dir;if(k<0||k>=W.n.length){f=null;break}
+    const W=ROAM.ways.get(f.w),cl=W.n[0]===W.n[W.n.length-1];let k=f.i+f.dir;if(cl){if(k<0)k=W.n.length-2;else if(k>=W.n.length)k=1}if(k<0||k>=W.n.length){f=null;break}
     const nid=W.n[k];roamPush(nid);const nd=ROAM.nodes.get(nid);
-    const last=k+f.dir<0||k+f.dir>=W.n.length,isJ=nd.w.length>1||last;
+    const last=!cl&&(k+f.dir<0||k+f.dir>=W.n.length),isJ=nd.w.length>1||last;
     if(!isJ){f={w:f.w,i:k,dir:f.dir};continue}
-    const h=rHead(W.n[k-f.dir],nid),opts=roamOpts(nid,h,f.w,f.dir);
+    const pv=ROAM.path.length>1?ROAM.path[ROAM.path.length-2].id:W.n[k-f.dir],h=rHead(pv,nid),opts=roamOpts(nid,h,f.w,f.dir);
     if(!opts.length){ // calle sin salida: media vuelta
       f={w:f.w,i:k,dir:-f.dir};continue}
     let pick=0;
@@ -825,7 +829,7 @@ async function roamStart(la,lo){
   let best=null,bd=1e9;const [sx,sz]=rxy(lat,lon);
   for(const W of ROAM.ways.values()){if((RW_RANK[W.hw]||1)<2)continue;W.n.forEach((id,k)=>{const nd=ROAM.nodes.get(id),[x,z]=rxy(nd.lat,nd.lon),d=Math.hypot(x-sx,z-sz);if(d<bd){bd=d;best={w:W.id,i:k}}})}
   if(!best){ROAM.busy=false;loadErr('No hay carreteras cerca de ese punto.');return}
-  const W=ROAM.ways.get(best.w),dir=best.i<W.n.length/2?1:-1;roamPush(W.n[best.i]);ROAM.front={w:best.w,i:best.i,dir};roamExtend(6000);
+  const W=ROAM.ways.get(best.w),dir=W.ow||(best.i<W.n.length/2?1:-1);roamPush(W.n[best.i]);ROAM.front={w:best.w,i:best.i,dir};roamExtend(6000);
   const {pts}=await roamPts(0);ROAM.on=true;ROAM.base=0;ROAM.busy=false;
   loadRoute({name:'Rodada libre',pts,demo:1,roam:1,after:()=>{roamSide();toast('Rodada libre: al acercarte a un cruce eliges por dónde seguir (botones de arriba, ◀ ▶ o el Click). Si no eliges, sigues recto.',9000)}});
 }
