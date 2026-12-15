@@ -773,7 +773,7 @@ function roamOpts(nid,h,fromW,fromDir){
     for(const dir of[1,-1]){let j=k+dir;if(W.rb&&W.n[0]===W.n[W.n.length-1]){if(j<0)j=W.n.length-2;if(j>=W.n.length)j=1}if(j<0||j>=W.n.length)continue;if(wid===fromW&&dir===-fromDir)continue;if(W.ow&&dir!==W.ow)continue;
       const [hx,hz]=rHead(nid,W.n[j]),ang=Math.atan2(h[0]*hz-h[1]*hx,h[0]*hx+h[1]*hz);
       // ang > 0: giro a la derecha (en este sistema z va hacia el sur)
-      out.push({w:wid,i:k,dir,ang,name:W.name,rank:(RW_RANK[W.hw]||1)+(W.rb?2:0)})}}}
+      out.push({w:wid,i:k,dir,ang,hd:[hx,hz],name:W.name,rank:(RW_RANK[W.hw]||1)+(W.rb?2:0)})}}}
   // una rotonda se convierte en sus salidas (1ª, 2ª…) con el ángulo respecto a la entrada
   const ex=[];for(const o of out){const W=ROAM.ways.get(o.w);if(W.rb)ex.push(...rbExits(W,o.i,o.dir,h,nid));else ex.push(o)}out.length=0;out.push(...ex);
   // quitar salidas repetidas (misma dirección): calles dobles…
@@ -785,7 +785,7 @@ function rbExits(W,i0,dir,h,entry){
   for(let s2=1;s2<n;s2++){let j=((i0+dir*s2)%n+n)%n;const nid=W.n[j];ring.push(nid);if(nid===entry)break;const nd=ROAM.nodes.get(nid);
     let any=false;for(const wid of nd.w){if(wid===W.id)continue;const X=ROAM.ways.get(wid);if(X.rb)continue;for(let k=0;k<X.n.length;k++){if(X.n[k]!==nid)continue;
       for(const d2 of[1,-1]){const q=k+d2;if(q<0||q>=X.n.length)continue;if(X.ow&&d2!==X.ow)continue;const [hx,hz]=rHead(nid,X.n[q]);const ang=Math.atan2(h[0]*hz-h[1]*hx,h[0]*hx+h[1]*hz);
-        if(!any){ord++;any=true}res.push({w:wid,i:k,dir:d2,ang,name:X.name,rank:RW_RANK[X.hw]||1,ring:ring.slice(),ord})}}}}
+        if(!any){ord++;any=true}res.push({w:wid,i:k,dir:d2,ang,hd:[hx,hz],name:X.name,rank:RW_RANK[X.hw]||1,ring:ring.slice(),ord})}}}}
   return res;
 }
 function roamApply(o){if(o.ring)o.ring.forEach(id=>roamPush(id));return{w:o.w,i:o.i,dir:o.dir}}
@@ -806,7 +806,10 @@ function roamExtend(upto){
     if(opts.length>1||opts[0].ring){
       // en automático: lo más recto, pero evitando calles por las que ya has pasado (si no, en un casco antiguo darías vueltas a la manzana)
       const vis=new Set(ROAM.path.slice(-1500).map(p=>p.id));
-      opts.forEach((o,q)=>{const X=ROAM.ways.get(o.w),nx=X.n[o.i+o.dir]??X.n[o.i];o.sc=Math.abs(o.ang)-(o.w===f.w?.25:0)-o.rank*.18+(vis.has(nx)?2.5:0)+(o.ring&&o.ring.some(id=>vis.has(id))&&vis.has(nx)?1:0)});pick=opts.reduce((b,o,q)=>o.sc<opts[b].sc?q:b,0);
+      // y manteniendo el rumbo general (el de tu última elección): así sale de los pueblos en vez de dar vueltas
+      const G=ROAM.goal;
+      opts.forEach((o,q)=>{const X=ROAM.ways.get(o.w),nx=X.n[o.i+o.dir]??X.n[o.i],ga=G&&o.hd?Math.acos(Math.max(-1,Math.min(1,o.hd[0]*G[0]+o.hd[1]*G[1]))):0;
+        o.sc=Math.abs(o.ang)*.6+ga*.9-(o.w===f.w?.2:0)-o.rank*.18-(o.rank>=4?.35:0)+(vis.has(nx)?2.5:0)+(o.ring&&o.ring.some(id=>vis.has(id))&&vis.has(nx)?1:0)});pick=opts.reduce((b,o,q)=>o.sc<opts[b].sc?q:b,0);
       const prev=ROAM.jx.find(j=>j.nid===nid&&Math.abs(j.d-ROAM.pd[ROAM.pd.length-1])<1);if(prev&&prev.pick!=null&&prev.pick<opts.length)pick=prev.pick;
       if(!prev)ROAM.jx.push({nid,d:ROAM.pd[ROAM.pd.length-1],opts,pick,auto:true})}
     const o=opts[pick];f=roamApply(o)}
@@ -836,14 +839,14 @@ async function roamStart(la,lo){
   else if(!route||ROAM.on){mkOpen();$('#mkMsg').textContent='Mueve el mapa o toca un punto y pulsa «Rodada libre desde aquí».';return}
   else if(route&&!ROAM.on){lat=route.lat[0];lon=route.lon[0]}
   else{toast('Buscando dónde estás…');try{const p=await new Promise((ok,ko)=>navigator.geolocation.getCurrentPosition(ok,ko,{timeout:10000}));lat=p.coords.latitude;lon=p.coords.longitude}catch(e){loadErr('Para la rodada libre abre antes una ruta (se empieza en su salida) o deja que el navegador sepa tu ubicación.');return}}
-  Object.assign(ROAM,{on:false,ways:new Map(),nodes:new Map(),els:[],centers:[],path:[],pd:[],front:null,jx:[],base:0,busy:true,lat0:lat,lon0:lon,kx:Math.cos(lat*D2R)*111320});
+  Object.assign(ROAM,{goal:null,on:false,ways:new Map(),nodes:new Map(),els:[],centers:[],path:[],pd:[],front:null,jx:[],base:0,busy:true,lat0:lat,lon0:lon,kx:Math.cos(lat*D2R)*111320});
   toast('Descargando las carreteras y calles de alrededor (OpenStreetMap)… puede tardar un minuto.',8000);
   if(!await roamFetch(lat,lon,n=>toast(`OpenStreetMap está saturado; reintento ${n} de 3…`,6000))||!ROAM.ways.size){ROAM.busy=false;loadErr('No se pudieron descargar las carreteras de la zona. Prueba otra vez en un rato.');return}
   // nodo más cercano de una carretera normal
   let best=null,bd=1e9;const [sx,sz]=rxy(lat,lon);
   for(const W of ROAM.ways.values()){if((RW_RANK[W.hw]||1)<2)continue;W.n.forEach((id,k)=>{const nd=ROAM.nodes.get(id),[x,z]=rxy(nd.lat,nd.lon),d=Math.hypot(x-sx,z-sz);if(d<bd){bd=d;best={w:W.id,i:k}}})}
   if(!best){ROAM.busy=false;loadErr('No hay carreteras cerca de ese punto.');return}
-  const W=ROAM.ways.get(best.w),dir=W.ow||(best.i<W.n.length/2?1:-1);roamPush(W.n[best.i]);ROAM.front={w:best.w,i:best.i,dir};roamExtend(6000);
+  const W=ROAM.ways.get(best.w),dir=W.ow||(best.i<W.n.length/2?1:-1);roamPush(W.n[best.i]);ROAM.front={w:best.w,i:best.i,dir};{const j2=best.i+dir;if(j2>=0&&j2<W.n.length)ROAM.goal=rHead(W.n[best.i],W.n[j2])}roamExtend(6000);
   const {pts}=await roamPts(0);ROAM.on=true;ROAM.base=0;ROAM.busy=false;
   loadRoute({name:'Rodada libre',pts,demo:1,roam:1,after:()=>{roamSide();toast('Rodada libre: al acercarte a un cruce eliges por dónde seguir (botones de arriba, ◀ ▶ o el Click). Si no eliges, sigues recto.',9000)}});
 }
@@ -885,7 +888,7 @@ function roamPick(j,q){
   // recortar el camino en ese cruce y seguir por la salida elegida
   let k=ROAM.pd.findIndex(d=>Math.abs(d-j.d)<.5);if(k<0)return;
   ROAM.path.length=k+1;ROAM.pd.length=k+1;ROAM.jx=ROAM.jx.filter(x=>x.d<=j.d+.5);
-  const o=j.opts[q];ROAM.front=roamApply(o);roamExtend(pos+6000);roamDraw(j);
+  const o=j.opts[q];if(o.hd)ROAM.goal=o.hd;ROAM.front=roamApply(o);roamExtend(pos+6000);roamDraw(j);
   const [,tx]=roamLabel(o);toast(`En el cruce: ${tx.toLowerCase()}${o.name?' por '+o.name:''}`,2500);
   ROAM.busy?setTimeout(roamRebuild,1500):roamRebuild();
 }
