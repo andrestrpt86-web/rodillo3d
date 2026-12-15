@@ -774,11 +774,22 @@ function roamOpts(nid,h,fromW,fromDir){
       const [hx,hz]=rHead(nid,W.n[j]),ang=Math.atan2(h[0]*hz-h[1]*hx,h[0]*hx+h[1]*hz);
       // ang > 0: giro a la derecha (en este sistema z va hacia el sur)
       out.push({w:wid,i:k,dir,ang,name:W.name,rank:(RW_RANK[W.hw]||1)+(W.rb?2:0)})}}}
-  // quitar salidas repetidas (misma dirección): calles dobles, rotondas…
+  // una rotonda se convierte en sus salidas (1ª, 2ª…) con el ángulo respecto a la entrada
+  const ex=[];for(const o of out){const W=ROAM.ways.get(o.w);if(W.rb)ex.push(...rbExits(W,o.i,o.dir,h,nid));else ex.push(o)}out.length=0;out.push(...ex);
+  // quitar salidas repetidas (misma dirección): calles dobles…
   out.sort((a,b)=>b.rank-a.rank);const res=[];for(const o of out)if(!res.some(q=>Math.abs(q.ang-o.ang)<.3))res.push(o);
   return res;
 }
-function roamLabel(o){const a=o.ang*180/Math.PI;return Math.abs(a)<30?['↑','Recto']:a>0?(a>120?['↪','Muy a la dcha.']:['↱','Derecha']):(a<-120?['↩','Muy a la izda.']:['↰','Izquierda'])}
+function rbExits(W,i0,dir,h,entry){
+  const n=W.n.length-(W.n[0]===W.n[W.n.length-1]?1:0),res=[],ring=[];let ord=0;
+  for(let s2=1;s2<n;s2++){let j=((i0+dir*s2)%n+n)%n;const nid=W.n[j];ring.push(nid);if(nid===entry)break;const nd=ROAM.nodes.get(nid);
+    let any=false;for(const wid of nd.w){if(wid===W.id)continue;const X=ROAM.ways.get(wid);if(X.rb)continue;for(let k=0;k<X.n.length;k++){if(X.n[k]!==nid)continue;
+      for(const d2 of[1,-1]){const q=k+d2;if(q<0||q>=X.n.length)continue;if(X.ow&&d2!==X.ow)continue;const [hx,hz]=rHead(nid,X.n[q]);const ang=Math.atan2(h[0]*hz-h[1]*hx,h[0]*hx+h[1]*hz);
+        if(!any){ord++;any=true}res.push({w:wid,i:k,dir:d2,ang,name:X.name,rank:RW_RANK[X.hw]||1,ring:ring.slice(),ord})}}}}
+  return res;
+}
+function roamApply(o){if(o.ring)o.ring.forEach(id=>roamPush(id));return{w:o.w,i:o.i,dir:o.dir}}
+function roamLabel(o){const a=o.ang*180/Math.PI;if(o.ring)return[Math.abs(a)<30?'↑':a>0?'↱':'↰',`Rotonda · ${o.ord}ª salida`];return Math.abs(a)<30?['↑','Recto']:a>0?(a>120?['↪','Muy a la dcha.']:['↱','Derecha']):(a<-120?['↩','Muy a la izda.']:['↰','Izquierda'])}
 function roamPush(nid){const nd=ROAM.nodes.get(nid),L=ROAM.path.length;if(L){const p=ROAM.path[L-1];if(p.id===nid)return;const [x1,z1]=rxy(p.lat,p.lon),[x2,z2]=rxy(nd.lat,nd.lon);ROAM.pd.push(ROAM.pd[L-1]+Math.hypot(x2-x1,z2-z1))}else ROAM.pd.push(0);ROAM.path.push({id:nid,lat:nd.lat,lon:nd.lon})}
 // alarga el camino hasta "upto" metros: sigue la calle y en cada cruce coge lo que hayas elegido (o lo más recto)
 function roamExtend(upto){
@@ -792,10 +803,10 @@ function roamExtend(upto){
     if(!opts.length){ // calle sin salida: media vuelta
       f={w:f.w,i:k,dir:-f.dir};continue}
     let pick=0;
-    if(opts.length>1){opts.forEach((o,q)=>{o.sc=Math.abs(o.ang)-(o.w===f.w?.25:0)-o.rank*.03});pick=opts.reduce((b,o,q)=>o.sc<opts[b].sc?q:b,0);
+    if(opts.length>1||opts[0].ring){opts.forEach((o,q)=>{o.sc=Math.abs(o.ang)-(o.w===f.w?.25:0)-o.rank*.03});pick=opts.reduce((b,o,q)=>o.sc<opts[b].sc?q:b,0);
       const prev=ROAM.jx.find(j=>j.nid===nid&&Math.abs(j.d-ROAM.pd[ROAM.pd.length-1])<1);if(prev&&prev.pick!=null&&prev.pick<opts.length)pick=prev.pick;
       if(!prev)ROAM.jx.push({nid,d:ROAM.pd[ROAM.pd.length-1],opts,pick,auto:true})}
-    const o=opts[pick];f={w:o.w,i:o.i,dir:o.dir}}
+    const o=opts[pick];f=roamApply(o)}
   ROAM.front=f;
 }
 function roamPos(){return ROAM.base+S.dist}
@@ -856,7 +867,7 @@ function roamTick(){
   if(ROAM.pd[ROAM.pd.length-1]<pos+5000&&ROAM.front)roamExtend(pos+6000);
   if(!ROAM.busy&&route.total-S.dist<1800&&ROAM.pd[ROAM.pd.length-1]>roamPos()+route.total-S.dist+300)roamRebuild();
   // siguiente cruce con varias salidas
-  const j=ROAM.jx.find(j=>j.d>pos+15&&j.d<pos+450);
+  const j=ROAM.jx.find(j=>j.opts.length>1&&j.d>pos+15&&j.d<pos+450);
   if(j!==roamShown){roamShown=j;$('#jx').classList.toggle('hide',!j);if(j)roamDraw(j)}
   if(j)$('#jxT').textContent=`Cruce en ${fmt(Math.max(0,j.d-pos))} m · elige por dónde seguir`;
 }
@@ -871,7 +882,7 @@ function roamPick(j,q){
   // recortar el camino en ese cruce y seguir por la salida elegida
   let k=ROAM.pd.findIndex(d=>Math.abs(d-j.d)<.5);if(k<0)return;
   ROAM.path.length=k+1;ROAM.pd.length=k+1;ROAM.jx=ROAM.jx.filter(x=>x.d<=j.d+.5);
-  const o=j.opts[q];ROAM.front={w:o.w,i:o.i,dir:o.dir};roamExtend(pos+6000);roamDraw(j);
+  const o=j.opts[q];ROAM.front=roamApply(o);roamExtend(pos+6000);roamDraw(j);
   const [,tx]=roamLabel(o);toast(`En el cruce: ${tx.toLowerCase()}${o.name?' por '+o.name:''}`,2500);
   ROAM.busy?setTimeout(roamRebuild,1500):roamRebuild();
 }
