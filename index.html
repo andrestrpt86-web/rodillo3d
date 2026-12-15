@@ -757,20 +757,29 @@ const rxy=(la,lo)=>[(lo-ROAM.lon0)*ROAM.kx,-(la-ROAM.lat0)*110540];
 async function roamFetch(lat,lon,onRetry){
   // carreteras (nacionales, autonómicas tipo CV, comarcales) y calles de los pueblos; fuera caminos, pistas, autopistas y autovías
   const A=`around:6500,${lat.toFixed(5)},${lon.toFixed(5)}`;
-  const js=await overpass(`[out:json][timeout:90];(way(${A})[highway~"^(primary|secondary|tertiary|primary_link|secondary_link|tertiary_link|residential|living_street)$"];way(${A})[highway=unclassified][ref];way(${A})[highway~"^(trunk|trunk_link)$"][motorroad!=yes][bicycle!=no];);out body geom qt;`,90000,onRetry);
+  const js=await overpass(`[out:json][timeout:90];(way(${A})[highway~"^(primary|secondary|tertiary|residential|living_street)$"];way(${A})[highway=unclassified][ref];way(${A})[highway=trunk][motorroad!=yes][bicycle!=no];);out body geom qt;`,90000,onRetry);
   if(!js)return false;ROAM.centers.push([lat,lon]);
   for(const w of js.elements){if(w.type!=='way'||!w.nodes||!w.geometry||ROAM.ways.has(w.id))continue;if(w.tags&&(w.tags.access==='private'||w.tags.area==='yes'||w.tags.bicycle==='no'||w.tags.motorroad==='yes'||/^(motorway|motorway_link)$/.test(w.tags.highway)))continue;
     const t=w.tags,hw=(t.highway||'').replace('_link','');
     ROAM.ways.set(w.id,{id:w.id,n:w.nodes,hw,ow:t.oneway==='yes'||t.oneway==='1'||t.junction==='roundabout'||t.junction==='circular'?1:t.oneway==='-1'?-1:0,rb:t.junction==='roundabout'||t.junction==='circular',
       name:t.name||t.ref||(t.junction==='roundabout'?'rotonda':/_link/.test(t.highway)?'enlace':hw==='residential'||hw==='living_street'?'calle sin nombre':'carretera')});ROAM.els.push(w);
     w.nodes.forEach((id,k)=>{let nd=ROAM.nodes.get(id);if(!nd)ROAM.nodes.set(id,nd={lat:w.geometry[k].lat,lon:w.geometry[k].lon,w:[]});nd.w.push(w.id)})}
+  roamPrune();
   return true;
+}
+// quita del mapa todo lo que acaba en callejón sin salida (aunque sea a varios cruces): así no hay que dar media vuelta
+function roamPrune(){
+  const adj=new Map(),add=(a,b)=>{if(a===b)return;let s2=adj.get(a);if(!s2)adj.set(a,s2=new Set());s2.add(b)};
+  for(const W of ROAM.ways.values())for(let k=1;k<W.n.length;k++){add(W.n[k-1],W.n[k]);add(W.n[k],W.n[k-1])}
+  const deg=new Map();for(const [a,s2] of adj)deg.set(a,s2.size);const q=[...deg].filter(([a,d])=>d<=1).map(([a])=>a),dead=new Set();
+  while(q.length){const a=q.pop();if(dead.has(a))continue;dead.add(a);for(const b of adj.get(a)||[]){if(dead.has(b))continue;const d=deg.get(b)-1;deg.set(b,d);if(d<=1)q.push(b)}}
+  ROAM.dead=dead;
 }
 function rHead(a,b){const A=ROAM.nodes.get(a),B=ROAM.nodes.get(b),[x1,z1]=rxy(A.lat,A.lon),[x2,z2]=rxy(B.lat,B.lon),L=Math.hypot(x2-x1,z2-z1)||1;return[(x2-x1)/L,(z2-z1)/L]}
 // salidas posibles en un nodo viniendo con dirección h (sin volver por donde vienes)
 function roamOpts(nid,h,fromW,fromDir){
   const out=[];for(const wid of ROAM.nodes.get(nid).w){const W=ROAM.ways.get(wid);for(let k=0;k<W.n.length;k++){if(W.n[k]!==nid)continue;
-    for(const dir of[1,-1]){let j=k+dir;if(W.rb&&W.n[0]===W.n[W.n.length-1]){if(j<0)j=W.n.length-2;if(j>=W.n.length)j=1}if(j<0||j>=W.n.length)continue;if(wid===fromW&&dir===-fromDir)continue;if(W.ow&&dir!==W.ow)continue;
+    for(const dir of[1,-1]){let j=k+dir;if(W.rb&&W.n[0]===W.n[W.n.length-1]){if(j<0)j=W.n.length-2;if(j>=W.n.length)j=1}if(j<0||j>=W.n.length)continue;if(wid===fromW&&dir===-fromDir)continue;if(W.ow&&dir!==W.ow)continue;if(ROAM.dead&&ROAM.dead.has(W.n[j])&&ROAM.dead.size<ROAM.nodes.size*.9)continue;
       const [hx,hz]=rHead(nid,W.n[j]),ang=Math.atan2(h[0]*hz-h[1]*hx,h[0]*hx+h[1]*hz);
       // ang > 0: giro a la derecha (en este sistema z va hacia el sur)
       out.push({w:wid,i:k,dir,ang,hd:[hx,hz],name:W.name,rank:(RW_RANK[W.hw]||1)+(W.rb?2:0)})}}}
@@ -789,7 +798,7 @@ function rbExits(W,i0,dir,h,entry){
   return res;
 }
 // ¿esa salida acaba en un callejón sin salida? (se mira hasta el siguiente cruce)
-function roamDead(o){if(o.ring)return false;const W=ROAM.ways.get(o.w);let k=o.i,guard=0;
+function roamDead(o){if(o.ring)return false;{const X=ROAM.ways.get(o.w),nx=X.n[o.i+o.dir];if(ROAM.dead&&nx!=null&&ROAM.dead.has(nx))return true}const W=ROAM.ways.get(o.w);let k=o.i,guard=0;
   while(guard++<2000){k+=o.dir;if(k<0||k>=W.n.length)return true;const nd=ROAM.nodes.get(W.n[k]);if(nd.w.length>1)return false}return false}
 function roamApply(o){if(o.ring)o.ring.forEach(id=>roamPush(id));return{w:o.w,i:o.i,dir:o.dir}}
 function roamLabel(o){const a=o.ang*180/Math.PI;if(o.ring)return[Math.abs(a)<30?'↑':a>0?'↱':'↰',`Rotonda · ${o.ord}ª salida`];return Math.abs(a)<30?['↑','Recto']:a>0?(a>120?['↪','Muy a la dcha.']:['↱','Derecha']):(a<-120?['↩','Muy a la izda.']:['↰','Izquierda'])}
@@ -851,7 +860,7 @@ async function roamStart(la,lo){
   if(!await roamFetch(lat,lon,n=>toast(`OpenStreetMap está saturado; reintento ${n} de 3…`,6000))||!ROAM.ways.size){ROAM.busy=false;loadErr('No se pudieron descargar las carreteras de la zona. Prueba otra vez en un rato.');return}
   // nodo más cercano de una carretera normal
   let best=null,bd=1e9;const [sx,sz]=rxy(lat,lon);
-  for(const W of ROAM.ways.values()){if((RW_RANK[W.hw]||1)<2)continue;W.n.forEach((id,k)=>{const nd=ROAM.nodes.get(id),[x,z]=rxy(nd.lat,nd.lon),d=Math.hypot(x-sx,z-sz);if(d<bd){bd=d;best={w:W.id,i:k}}})}
+  for(const W of ROAM.ways.values()){if((RW_RANK[W.hw]||1)<2)continue;W.n.forEach((id,k)=>{if(ROAM.dead&&ROAM.dead.has(id))return;const nd=ROAM.nodes.get(id),[x,z]=rxy(nd.lat,nd.lon),d=Math.hypot(x-sx,z-sz);if(d<bd){bd=d;best={w:W.id,i:k}}})}
   if(!best){ROAM.busy=false;loadErr('No hay carreteras cerca de ese punto.');return}
   const W=ROAM.ways.get(best.w),dir=W.ow||(best.i<W.n.length/2?1:-1);roamPush(W.n[best.i]);ROAM.front={w:best.w,i:best.i,dir};{const j2=best.i+dir;if(j2>=0&&j2<W.n.length)ROAM.goal=rHead(W.n[best.i],W.n[j2])}roamExtend(6000);
   const {pts}=await roamPts(0);ROAM.on=true;ROAM.base=0;ROAM.busy=false;
