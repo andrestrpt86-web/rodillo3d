@@ -754,7 +754,7 @@ const ROAM={on:false,ways:new Map(),nodes:new Map(),els:[],centers:[],path:[],pd
 const RW_OK=/^(trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|track|cycleway|road|primary_link|secondary_link|tertiary_link)$/;
 const RW_RANK={trunk:6,primary:6,secondary:5,tertiary:4,unclassified:3,residential:3,living_street:2,road:3,service:1,track:1,cycleway:2};
 const rxy=(la,lo)=>[(lo-ROAM.lon0)*ROAM.kx,-(la-ROAM.lat0)*110540];
-async function roamFetch(lat,lon,onRetry){
+async function roamDownload(lat,lon,onRetry){
   // carreteras (nacionales, autonómicas tipo CV, comarcales) y calles de los pueblos; fuera caminos, pistas, autopistas y autovías
   const A=`around:3500,${lat.toFixed(5)},${lon.toFixed(5)}`,B=`around:15000,${lat.toFixed(5)},${lon.toFixed(5)}`;
   // se guardan en el dispositivo por zonas (~2 km): la próxima vez en la misma zona no hace falta OpenStreetMap
@@ -762,8 +762,13 @@ async function roamFetch(lat,lon,onRetry){
   try{const c=await dbGet('ext',ck);if(c&&c.els&&Date.now()-c.t<60*864e5)js={elements:c.els,cached:true}}catch(e){}
   // carreteras en 15 km (para no quedarte sin carretera al seguir recto) y calles solo cerca (3,5 km)
   if(!js)js=await overpass(`[out:json][timeout:120];(way(${B})[highway~"^(primary|secondary|tertiary)$"];way(${B})[highway=trunk][motorroad!=yes][bicycle!=no];way(${A})[highway~"^(residential|living_street)$"];way(${A})[highway=unclassified][ref];);out body geom qt;`,120000,onRetry);
-  if(!js)return false;ROAM.centers.push([lat,lon]);
+
   if(js&&!js.cached)try{await dbPut('ext',{id:ck,t:Date.now(),els:js.elements.filter(w=>w.type==='way').map(w=>({type:'way',id:w.id,nodes:w.nodes,geometry:w.geometry.map(g=>({lat:+g.lat.toFixed(6),lon:+g.lon.toFixed(6)})),tags:{highway:w.tags.highway,name:w.tags.name,ref:w.tags.ref,oneway:w.tags.oneway,junction:w.tags.junction,access:w.tags.access,bicycle:w.tags.bicycle,motorroad:w.tags.motorroad}}))})}catch(e){console.warn('cache',e)}
+  return js;
+}
+async function roamFetch(lat,lon,onRetry){
+  const js=await roamDownload(lat,lon,onRetry);
+  if(!js)return false;ROAM.centers.push([lat,lon]);
   for(const w of js.elements){if(w.type!=='way'||!w.nodes||!w.geometry||ROAM.ways.has(w.id))continue;if(w.tags&&(w.tags.access==='private'||w.tags.area==='yes'||w.tags.bicycle==='no'||w.tags.motorroad==='yes'||/^(motorway|motorway_link)$/.test(w.tags.highway)))continue;
     const t=w.tags,hw=(t.highway||'').replace('_link','');
     ROAM.ways.set(w.id,{id:w.id,n:w.nodes,hw,ow:t.oneway==='yes'||t.oneway==='1'||t.junction==='roundabout'||t.junction==='circular'?1:t.oneway==='-1'?-1:0,rb:t.junction==='roundabout'||t.junction==='circular',
@@ -837,9 +842,18 @@ function roamExtend(upto){
       const prev=ROAM.jx.find(j=>j.nid===nid&&Math.abs(j.d-ROAM.pd[ROAM.pd.length-1])<1);if(prev&&prev.pick!=null&&prev.pick<opts.length)pick=prev.pick;
       if(!prev)ROAM.jx.push({nid,d:ROAM.pd[ROAM.pd.length-1],opts,pick,auto:true})}
     const o=opts[pick];f=roamApply(o)}
-  ROAM.front=f;
+  ROAM.front=f;roamCutLoops();
 }
 function roamPos(){return ROAM.base+S.dist}
+// quita bucles cortos (vuelve al mismo punto en menos de 400 m: carreteras que se separan en dos sentidos únicos, etc.)
+function roamCutLoops(){
+  const P=ROAM.path,D=ROAM.pd,minD=(ROAM.on&&route?roamPos():0)+150;let last=new Map();
+  for(let i=0;i<P.length;i++){const id=P[i].id,j=last.get(id);
+    if(j!=null&&D[i]-D[j]<400&&D[j]>minD){const cut=D[i]-D[j];P.splice(j+1,i-j);D.splice(j+1,i-j);for(let k=j+1;k<D.length;k++)D[k]-=cut;
+      ROAM.jx=ROAM.jx.filter(x=>!(x.d>D[j]+.5&&x.d<=D[j]+cut+.5)).map(x=>{if(x.d>D[j]+cut+.5)x.d-=cut;return x});
+      last=new Map();for(let k=0;k<=j;k++)last.set(P[k].id,k);i=j;continue}
+    last.set(id,i)}
+}
 // datos del relieve para dar altitud al camino
 const DEMT=new Map();
 async function demEnsure(pts,z=12){
@@ -863,6 +877,7 @@ async function roamStart(la,lo){
   else if(!route||ROAM.on){mkOpen();$('#mkMsg').textContent='Mueve el mapa o toca un punto y pulsa «Rodada libre desde aquí».';return}
   else if(route&&!ROAM.on){lat=route.lat[0];lon=route.lon[0]}
   else{toast('Buscando dónde estás…');try{const p=await new Promise((ok,ko)=>navigator.geolocation.getCurrentPosition(ok,ko,{timeout:10000}));lat=p.coords.latitude;lon=p.coords.longitude}catch(e){loadErr('Para la rodada libre abre antes una ruta (se empieza en su salida) o deja que el navegador sepa tu ubicación.');return}}
+  lsSet('r3d_roamHome',[lat,lon]);
   Object.assign(ROAM,{goal:null,on:false,ways:new Map(),nodes:new Map(),els:[],centers:[],path:[],pd:[],front:null,jx:[],base:0,busy:true,lat0:lat,lon0:lon,kx:Math.cos(lat*D2R)*111320});
   toast('Descargando las carreteras y calles de alrededor (OpenStreetMap)… puede tardar un minuto.',8000);
   if(!await roamFetch(lat,lon,n=>toast(`OpenStreetMap está saturado; reintento ${n} de 3…`,6000))||!ROAM.ways.size){ROAM.busy=false;loadErr('No se pudieron descargar las carreteras de la zona. Prueba otra vez en un rato.');return}
@@ -2932,6 +2947,9 @@ function finish(complete){
 $('#file').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(f)readFile(f);e.target.value=''});
 $('#bDemo').onclick=()=>{loadErr('');ROAM.on=false;const d=demoGPX();d.demo=1;loadRoute(d)};
 $('#bRoam').onclick=()=>roamStart();
+// descarga en segundo plano la zona donde sueles empezar la rodada libre (si no está guardada o tiene más de 30 días)
+setTimeout(async()=>{try{const h=lsGet('r3d_roamHome');if(!h)return;const ck='roam3_'+(Math.round(h[0]*50)/50).toFixed(2)+'_'+(Math.round(h[1]*50)/50).toFixed(2);
+  const c=await dbGet('ext',ck);if(c&&Date.now()-c.t<30*864e5)return;await roamDownload(h[0],h[1])}catch(e){}},20000);
 /* ---------- creador de rutas: puntos en el mapa, la ruta sigue las carreteras (Valhalla de FOSSGIS, perfil bici de carretera; reserva OSRM) ---------- */
 const MK={map:null,wps:[],legs:[],line:null,marks:[],ele:[],pts:[],busy:false};
 function loadLeaflet(){return new Promise((ok,ko)=>{if(window.L)return ok();const c=document.createElement('link');c.rel='stylesheet';c.href='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css';document.head.appendChild(c);
