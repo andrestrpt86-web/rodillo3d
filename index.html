@@ -2975,6 +2975,8 @@ $('#bDemo').onclick=()=>{loadErr('');ROAM.on=false;const d=demoGPX();d.demo=1;lo
 $('#bRoam').onclick=()=>roamStart();
 // descarga en segundo plano la zona donde sueles empezar la rodada libre (si no está guardada o tiene más de 30 días)
 setTimeout(()=>roamPrefetch(12),20000);
+// mientras el simulador esté abierto, sigue completando la zona habitual cada 5 minutos (hasta tenerla entera)
+setInterval(()=>{const pr=lsGet('r3d_homeProg');if(!pr||pr[0]<pr[1])roamPrefetch(12)},300000);
 /* ---------- creador de rutas: puntos en el mapa, la ruta sigue las carreteras (Valhalla de FOSSGIS, perfil bici de carretera; reserva OSRM) ---------- */
 const MK={map:null,wps:[],legs:[],line:null,marks:[],ele:[],pts:[],busy:false};
 function loadLeaflet(){return new Promise((ok,ko)=>{if(window.L)return ok();const c=document.createElement('link');c.rel='stylesheet';c.href='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css';document.head.appendChild(c);
