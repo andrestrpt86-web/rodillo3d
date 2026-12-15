@@ -788,6 +788,9 @@ function rbExits(W,i0,dir,h,entry){
         if(!any){ord++;any=true}res.push({w:wid,i:k,dir:d2,ang,hd:[hx,hz],name:X.name,rank:RW_RANK[X.hw]||1,ring:ring.slice(),ord})}}}}
   return res;
 }
+// ¿esa salida acaba en un callejón sin salida? (se mira hasta el siguiente cruce)
+function roamDead(o){if(o.ring)return false;const W=ROAM.ways.get(o.w);let k=o.i,guard=0;
+  while(guard++<2000){k+=o.dir;if(k<0||k>=W.n.length)return true;const nd=ROAM.nodes.get(W.n[k]);if(nd.w.length>1)return false}return false}
 function roamApply(o){if(o.ring)o.ring.forEach(id=>roamPush(id));return{w:o.w,i:o.i,dir:o.dir}}
 function roamLabel(o){const a=o.ang*180/Math.PI;if(o.ring)return[Math.abs(a)<30?'↑':a>0?'↱':'↰',`Rotonda · ${o.ord}ª salida`];return Math.abs(a)<30?['↑','Recto']:a>0?(a>120?['↪','Muy a la dcha.']:['↱','Derecha']):(a<-120?['↩','Muy a la izda.']:['↰','Izquierda'])}
 function roamPush(nid){const nd=ROAM.nodes.get(nid),L=ROAM.path.length;if(L){const p=ROAM.path[L-1];if(p.id===nid)return;const [x1,z1]=rxy(p.lat,p.lon),[x2,z2]=rxy(nd.lat,nd.lon);ROAM.pd.push(ROAM.pd[L-1]+Math.hypot(x2-x1,z2-z1))}else ROAM.pd.push(0);ROAM.path.push({id:nid,lat:nd.lat,lon:nd.lon})}
@@ -811,9 +814,9 @@ function roamExtend(upto){
       let G=ROAM.goal;{const L=ROAM.pd.length-1,dE=ROAM.pd[L];if(dE>600){let k0=L;while(k0>0&&dE-ROAM.pd[k0]<1200)k0--;const a2=ROAM.path[k0],b2=ROAM.path[L],[x1,z1]=rxy(a2.lat,a2.lon),[x2,z2]=rxy(b2.lat,b2.lon),l2=Math.hypot(x2-x1,z2-z1);if(l2>300)G=[(x2-x1)/l2,(z2-z1)/l2]}}
       opts.forEach((o,q)=>{const X=ROAM.ways.get(o.w),nx=X.n[o.i+o.dir]??X.n[o.i],ga=G&&o.hd?Math.acos(Math.max(-1,Math.min(1,o.hd[0]*G[0]+o.hd[1]*G[1]))):0;
         const cur=ROAM.ways.get(f.w),same=o.w===f.w||(cur&&cur.name&&X.name===cur.name&&!/sin nombre|^calle$|^carretera$/.test(cur.name));
-        o.sc=Math.abs(o.ang)*.6+ga*.9-(same?.45:0)-o.rank*.18-(o.rank>=4?.35:0)+(vis.has(nx)?2.5:0)+(o.ring&&o.ring.some(id=>vis.has(id))&&vis.has(nx)?1:0)});pick=opts.reduce((b,o,q)=>o.sc<opts[b].sc?q:b,0);
+        o.dead=roamDead(o);o.sc=Math.abs(o.ang)*.6+ga*.9-(same?.45:0)-o.rank*.18-(o.rank>=4?.35:0)+(vis.has(nx)?2.5:0)+(o.dead?4:0)+(o.ring&&o.ring.some(id=>vis.has(id))&&vis.has(nx)?1:0)});pick=opts.reduce((b,o,q)=>o.sc<opts[b].sc?q:b,0);
       // regla fija: si vas por una carretera y puedes seguir por una carretera casi recta (no visitada), sigues por ella
-      {const cur=ROAM.ways.get(f.w),cr=cur?RW_RANK[cur.hw]||1:0;if(cr>=4){let bq=-1,ba=9;opts.forEach((o,q)=>{const X=ROAM.ways.get(o.w),nx=X.n[o.i+o.dir]??X.n[o.i];if(o.ring||vis.has(nx))return;const r2=RW_RANK[X.hw]||1;if(r2<4||Math.abs(o.ang)>.7)return;const a2=Math.abs(o.ang)-(X.name&&X.name===cur.name?.3:0);if(a2<ba){ba=a2;bq=q}});if(bq>=0)pick=bq}}
+      {const cur=ROAM.ways.get(f.w),cr=cur?RW_RANK[cur.hw]||1:0;if(cr>=4){let bq=-1,ba=9;opts.forEach((o,q)=>{const X=ROAM.ways.get(o.w),nx=X.n[o.i+o.dir]??X.n[o.i];if(o.ring||o.dead||vis.has(nx))return;const r2=RW_RANK[X.hw]||1;if(r2<4||Math.abs(o.ang)>.7)return;const a2=Math.abs(o.ang)-(X.name&&X.name===cur.name?.3:0);if(a2<ba){ba=a2;bq=q}});if(bq>=0)pick=bq}}
       const prev=ROAM.jx.find(j=>j.nid===nid&&Math.abs(j.d-ROAM.pd[ROAM.pd.length-1])<1);if(prev&&prev.pick!=null&&prev.pick<opts.length)pick=prev.pick;
       if(!prev)ROAM.jx.push({nid,d:ROAM.pd[ROAM.pd.length-1],opts,pick,auto:true})}
     const o=opts[pick];f=roamApply(o)}
@@ -883,7 +886,7 @@ function roamTick(){
 }
 function roamDraw(j){
   const ord=j.opts.map((o,q)=>({o,q})).sort((a,b)=>a.o.ang-b.o.ang);
-  $('#jxB').innerHTML=ord.map(({o,q})=>{const [ic,tx]=roamLabel(o);return `<button data-q="${q}" class="${q===j.pick?'on':''}"><i>${ic}</i>${tx}<span>${esc(o.name||'camino')}</span></button>`}).join('');
+  $('#jxB').innerHTML=ord.map(({o,q})=>{const [ic,tx]=roamLabel(o);return `<button data-q="${q}" class="${q===j.pick?'on':''}"><i>${ic}</i>${tx}<span>${esc(o.name||'camino')}${roamDead(o)?' · sin salida':''}</span></button>`}).join('');
   $('#jxB').querySelectorAll('button').forEach(b=>b.onclick=()=>roamPick(j,+b.dataset.q));
 }
 function roamPick(j,q){
