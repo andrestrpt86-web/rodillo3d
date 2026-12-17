@@ -495,8 +495,10 @@ function buildRoute(pts,name){
     X[i]=a.x+(b.x-a.x)*t;Z[i]=a.z+(b.z-a.z)*t;E[i]=a.e+(b.e-a.e)*t;LA[i]=a.lat+(b.lat-a.lat)*t;LO[i]=a.lon+(b.lon-a.lon)*t;
   }
   const ke=Math.max(1,Math.round(30/step));
-  const e=smooth(smooth(E,ke),ke),x=smooth(X,1),z=smooth(Z,1);
-  const g=new Float64Array(n),kg=Math.max(1,Math.round(12/step));
+  // curvas suaves: el GPS de las rutas tiene esquinas; se redondean (radio ~8 m) para que la bici y la cámara giren de forma continua
+  // pendientes estables tipo Zwift: la altura de las rutas de Strava/mapas viene a escalones de 1 m y hace bailar el %; se suaviza ±75 m (3 pasadas) — un 6 % se queda en 5,8–6,3 % y una rampa corta del 10 % sigue notándose
+  const ke2=Math.max(1,Math.round(75/step)),kxz=Math.max(1,Math.round(8/step)),e=smooth(smooth(smooth(E,ke2),ke2),ke2),x=smooth(smooth(X,kxz),kxz),z=smooth(smooth(Z,kxz),kxz);
+  const g=new Float64Array(n),kg=Math.max(1,Math.round(25/step));
   for(let i=0;i<n;i++){const a=Math.max(0,i-kg),b=Math.min(n-1,i+kg);g[i]=Math.max(-.25,Math.min(.25,(e[b]-e[a])/((b-a)*step)))}
   let up=0,mn=1e9,mx=-1e9,gmax=0;
   for(let i=0;i<n;i++){if(i&&e[i]>e[i-1])up+=e[i]-e[i-1];mn=Math.min(mn,e[i]);mx=Math.max(mx,e[i]);gmax=Math.max(gmax,g[i])}
@@ -519,8 +521,9 @@ function at(r,d){
   d=Math.max(0,Math.min(d,r.total));
   const f=d/r.step;let i=Math.floor(f);if(i>r.n-2)i=r.n-2;const t=f-i;
   const L=a=>a[i]+(a[i+1]-a[i])*t;
-  const i0=Math.max(0,i-2),i1=Math.min(r.n-1,i+3);
-  let hx=r.x[i1]-r.x[i0],hz=r.z[i1]-r.z[i0];const h=Math.hypot(hx,hz)||1;
+  // dirección continua: se interpola entre las direcciones de los puntos (antes iba a saltos en las curvas)
+  if(!r.hxA||r.hxA.length!==r.n){const H=new Float32Array(r.n),Z2=new Float32Array(r.n),w=Math.max(2,Math.round(10/r.step));for(let k=0;k<r.n;k++){const a=Math.max(0,k-w),b=Math.min(r.n-1,k+w);let hx=r.x[b]-r.x[a],hz=r.z[b]-r.z[a];const h=Math.hypot(hx,hz)||1;H[k]=hx/h;Z2[k]=hz/h}r.hxA=H;r.hzA=Z2}
+  let hx=r.hxA[i]+(r.hxA[i+1]-r.hxA[i])*t,hz=r.hzA[i]+(r.hzA[i+1]-r.hzA[i])*t;const h=Math.hypot(hx,hz)||1;
   return {x:L(r.x),z:L(r.z),e:L(r.e),g:L(r.g),lat:L(r.lat),lon:L(r.lon),hx:hx/h,hz:hz/h};
 }
 function demoGPX(){
@@ -587,6 +590,7 @@ function sideRoads(r,els,X){
       if(P.length){const [px,pz]=P[P.length-1],L=Math.hypot(x-px,z-pz),n=Math.floor(L/4);for(let s2=1;s2<=n;s2++)P.push([px+(x-px)*s2/(n+1),pz+(z-pz)*s2/(n+1)])}P.push([x,z])}
     if(P.length<3)continue;const D=P.map(([x,z])=>RD(x,z,40)),on=D.map(d=>d<6);
     if(!on.some(v=>v)||on.every(v=>v))continue; // no toca la ruta, o es la propia ruta
+    if(D.filter(d=>d<14).length>P.length*.35)continue; // va casi pegada a la ruta: es la misma carretera mal alineada, no un cruce
     // tramos que salen de un cruce con la ruta
     const take=(i0,dir)=>{const pts=[];let acc=0;for(let i=i0;i>=0&&i<P.length;i+=dir){if(i!==i0)acc+=Math.hypot(P[i][0]-P[i-dir][0],P[i][1]-P[i-dir][1]);if(acc>150||(i!==i0&&on[i]))break;if(D[i]>=W/2+3.2||pts.length)pts.push(P[i])}return pts};
     for(let i=0;i<P.length;i++){if(!on[i])continue;
@@ -716,7 +720,11 @@ function buildOSMWorld(r){
   // 2) edificios reales: plantas del mapa levantadas con su altura
   const segs=[];
   if(w.b.length){const CH=800,chunks=new Map(),ROOF=[0xb5523b,0xa84a36,0xc0644a,0x9b8c80],WALL=[0xf4f1ea,0xfbfaf6,0xeee3cf,0xe7d7b8,0xf6efe2,0xd9c3a0,0xe9e2d6];
+    const RDb=routeDistFn(r);
     for(const B of w.b){const h=B[0],kind=B[1],P=[];for(let q=2;q<B.length;q+=2)P.push(new THREE.Vector2(B[q],B[q+1]));
+      // si el edificio toca la carretera (el GPS y el mapa no coinciden al metro) no se pone: nunca atravesarás una casa
+      {let near=false,cx0=0,cz0=0;for(const v of P){cx0+=v.x;cz0+=v.y;if(RDb(v.x,v.y,12)<7.5){near=true;break}}if(near||RDb(cx0/P.length,cz0/P.length,12)<8)continue;
+       let crosses=false;for(let q=0;q<P.length&&!crosses;q++){const a=P[q],b2=P[(q+1)%P.length],L2=Math.hypot(b2.x-a.x,b2.y-a.y),n2=Math.ceil(L2/3);for(let u=1;u<n2;u++){if(RDb(a.x+(b2.x-a.x)*u/n2,a.y+(b2.y-a.y)*u/n2,12)<7.5){crosses=true;break}}}if(crosses)continue}
       if(P.length>3&&P[0].distanceTo(P[P.length-1])<.6)P.pop();if(P.length<3)continue;if(THREE.ShapeUtils.isClockWise(P))P.reverse();
       let cx=0,cz=0,y0=1e9;for(const v of P){cx+=v.x;cz+=v.y;y0=Math.min(y0,T.h(v.x,v.y))}cx/=P.length;cz/=P.length;y0-=.6;
       let area=0;for(let q=0;q<P.length;q++){const a=P[q],b2=P[(q+1)%P.length];area+=a.x*b2.y-b2.x*a.y}area=Math.abs(area)/2;
@@ -1714,7 +1722,7 @@ function lapDone(){
 }
 function reverseRoute(r){
   const n=r.n,rv=a=>{const o=new a.constructor(n);for(let i=0;i<n;i++)o[i]=a[n-1-i];return o};
-  const r2=Object.assign({},r,{x:rv(r.x),z:rv(r.z),e:rv(r.e),lat:rv(r.lat),lon:rv(r.lon),fwd:null,_rev:null,_archG:null});
+  const r2=Object.assign({},r,{x:rv(r.x),z:rv(r.z),e:rv(r.e),lat:rv(r.lat),lon:rv(r.lon),fwd:null,_rev:null,_archG:null,hxA:null,hzA:null});
   r2.g=rv(r.g).map(v=>-v);let up=0,gm=0;for(let i=1;i<n;i++){if(r2.e[i]>r2.e[i-1])up+=r2.e[i]-r2.e[i-1];gm=Math.max(gm,r2.g[i])}r2.up=up;r2.gmax=gm;
   if(r.surf)r2.surf=rv(r.surf);
   r2.climbs=detectClimbs(r2);r2.towns=null;r2.urb=null;if(r.places)townsCompute(r2);
@@ -1954,7 +1962,7 @@ function drawHud(now){
   const hv=now-S.tH<5000&&S.hIn?S.hIn:0,hz=hv?hZone(hv):-1,hzE=$('#hHz');hzE.textContent=hz>=0?'Z'+(hz+1):'';hzE.style.background=hz>=0?HZC[hz]:'transparent';
   if(route&&route.mons&&S.run){const ci=S.dist/route.step;for(const m of route.mons)if(!m.shown&&Math.abs(m.i-ci)*route.step<250){m.shown=true;toast('📍 '+m.name,4000)}}
   if(route){const sf=SURF[surfAt(S.dist)],tw=townAt(S.dist);$('#hSf').textContent=sf.n+(tw?' · '+tw.name:'');$('#hSc').style.background=sf.col;if(tw!==S.town){if(tw&&S.run)toast('Entras en '+tw.name,3500);S.town=tw}}
-  const gE=$('#hG');gE.textContent=`${fmt(p.g*100,1)} %`;gE.style.color=gradeCol(p.g);
+  const gE=$('#hG');gE.textContent=`${Math.round(p.g*100)===0?0:Math.round(p.g*100)} %`;gE.style.color=gradeCol(p.g);
   const ps=+set.psm?`Potencia ${set.psm} s`:'Potencia';$('#srcLbl').textContent=S.src==='teclado'?ps+' (teclado)':ps+' (rodillo)';
   $('#pwr').classList.toggle('hide',!(route&&(S.src==='teclado'||S.ergFree)));
   $('#gearw').classList.toggle('hide',!(route&&(set.vshift||S.ergFree||BT.cp)&&!(wkCur()&&set.erg&&BT.cp)));$('#gearw').classList.toggle('erg',!!S.ergFree);if(S.ergFree){$('#gNum').textContent=S.ergW;$('#gTxt').textContent='W fijos · + y − cambian 10 W'}else{$('#gNum').textContent=set.gear+1;$('#gTxt').textContent=gearLabel(set.gear)+(BT.cp&&set.shiftMode==='erg'&&BT.eSent!=null?' · rodillo '+BT.eSent+' W':BT.cp&&BT.vsG!=null&&set.shiftMode==='cog'?' · rodillo '+(BT.vsG*100).toFixed(1).replace('.',',')+' %':'')}
