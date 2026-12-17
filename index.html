@@ -284,7 +284,7 @@ code{background:#0b1410;padding:1px 5px;border-radius:5px}
     <label class="c"><input type="checkbox" id="sGhost"> Correr contra el fantasma de mi mejor tiempo en la ruta</label>
     <h3>Strava</h3>
     <label class="c"><input type="checkbox" id="sAuto"> Subir la salida a Strava automáticamente al acabar la ruta</label>
-    <label class="f">Nombre de la actividad<input type="text" id="sName" placeholder="Rodillo 3D · nombre de la ruta"></label>
+    <label class="f">Nombre de la actividad<input type="text" id="sName" placeholder="Nombre de la ruta"></label>
     <div class="row"><button class="pri" id="bSetOk">Hecho</button></div>
   </div>
 </div>
@@ -2281,7 +2281,7 @@ function tcx(){
 <TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2" xmlns:ns3="http://www.garmin.com/xmlschemas/ActivityExtension/v2">
 <Activities><Activity Sport="Biking"><Id>${st}</Id><Lap StartTime="${st}"><TotalTimeSeconds>${Math.round(S.t)}</TotalTimeSeconds><DistanceMeters>${S.odo.toFixed(1)}</DistanceMeters><Calories>${Math.round(S.work/1000/.24/4.184)}</Calories><Intensity>Active</Intensity><TriggerMethod>Manual</TriggerMethod><Track>
 ${pts}
-</Track></Lap><Notes>${esc(route.name)} · Rodillo 3D</Notes></Activity></Activities></TrainingCenterDatabase>`;
+</Track></Lap></Activity></Activities></TrainingCenterDatabase>`;
 }
 /* ---------- FIT (formato de Garmin; Strava lo lee mejor que el TCX) ---------- */
 const FCRC=[0x0000,0xCC01,0xD801,0x1400,0xF001,0x3C00,0x2800,0xE401,0xA001,0x6C00,0x7800,0xB401,0x5000,0x9C01,0x8801,0x4400];
@@ -2349,7 +2349,7 @@ async function sdAccess(){
 }
 async function sdUpload(pl,name,desc,ext){
   const tok=await sdAccess(),fd=new FormData();ext=ext||'rodillo3d-'+Math.random().toString(36).slice(2,12);
-  const isFit=!!pl.fit;fd.append('data_type',isFit?'fit':'tcx');fd.append('sport_type','VirtualRide');fd.append('name',name);fd.append('description',desc);fd.append('external_id',ext);
+  const isFit=!!pl.fit;fd.append('data_type',isFit?'fit':'tcx');fd.append('sport_type','VirtualRide');fd.append('name',name);if(desc)fd.append('description',desc);fd.append('external_id',ext);
   fd.append('file',isFit?new Blob([unb64(pl.fit)],{type:'application/octet-stream'}):new Blob([pl.tcx],{type:'application/xml'}),ext+(isFit?'.fit':'.tcx'));
   let r=await fetch(SA+'/api/v3/uploads',{method:'POST',headers:{Authorization:'Bearer '+tok},body:fd});
   let j=await r.json().catch(()=>({}));
@@ -2415,13 +2415,8 @@ $('#bStOut').onclick=async()=>{if(DIRECT){const c=sd.get();sd.put({id:c.id,sec:c
 $('#bStClose').onclick=()=>$('#ovStrava').classList.add('hide');
 addEventListener('focus',()=>{if(isLocal)stravaStatus()});
 function stMsg(html,ok){const e=$('#eStrava');e.innerHTML=html;e.classList.toggle('ok',!!ok);e.classList.remove('hide')}
-function actName(){return (set.actName||'').trim()||`Rodillo 3D · ${route.name}`}
-function actDesc(){
-  const ap=S.t?Math.round(S.work/S.t):0;
-  const fx=bots.filter(b=>b.type==='fija').length,ot=bots.length-fx;
-  const sg=SEG.list.filter(x=>x.done!=null).map(x=>`${x.c.name}: ${tfmt(x.done)}${x.isPB?' (mejor marca)':''}${x.rank===1?' · KOM':''}`);
-  return `Ruta: ${route.name}\n${fmt(S.odo/1000,1)} km · ${fmt(S.up)} m de desnivel · ${ap} W de media${WK.w?'\nEntreno: '+WK.w.name:''}${sg.length?'\n'+sg.join('\n'):''}\nRodada en Rodillo 3D${bots.length?` con ${bots.length} ciclistas virtuales`:''}.`;
-}
+function actName(){return (set.actName||'').trim()||route.name}
+function actDesc(){return ''} // sin descripción en Strava
 const extId=t=>'rodillo3d-'+Math.round(t/1000);
 async function stUploadAny(pl,name,desc,ext){
   const j=DIRECT?await sdUpload(pl,name,desc,ext).catch(e=>({ok:false,error:e.message})):await stPost('/strava/upload',{...pl,name,description:desc,external_id:ext});
@@ -2896,7 +2891,7 @@ async function libRender(){
       B.querySelectorAll('[data-up]').forEach(b=>b.onclick=async()=>{
         if(!ST.helper||!ST.connected){toast('Conecta Strava primero (botón Strava de arriba).',5000);return}
         const r=await dbGet('rides',+b.dataset.up);if(!r||!(r.fit||r.tcx))return;b.disabled=true;b.textContent='Subiendo…';
-        try{const j=await stUploadAny(r.fit?{fit:r.fit}:{tcx:r.tcx},r.name||('Rodillo 3D · '+r.route),r.desc||'',extId(r.date));
+        try{const j=await stUploadAny(r.fit?{fit:r.fit}:{tcx:r.tcx},(r.name||r.route||'').replace(/^Rodillo 3D · /,''),'',extId(r.date));
           if(j.ok){await rideMark(r.id,j.url||'enviada');toast(j.dup?'Esa salida ya estaba en Strava.':'Subida a Strava.',5000);libRender()}else{b.disabled=false;b.textContent='Subir a Strava';toast('No se pudo subir: '+(j.error||'error'),7000)}}
         catch(e){b.disabled=false;b.textContent='Subir a Strava';toast('No se pudo conectar con Strava.',6000)}});
     }else{
