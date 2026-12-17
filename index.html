@@ -35,6 +35,18 @@ a{color:#ffb199}
 #pwr{bottom:150px;gap:5px}#pwr button{min-width:46px;min-height:40px;font-size:16px}
 #puw{bottom:252px;max-width:210px;padding:4px 6px 4px 10px}#puw b{font-size:17px}#puw small{font-size:11px}#puUse{padding:6px 10px}
 @media(max-width:760px){#hud .r1 .big .num{font-size:32px}#hud .r1 .num{font-size:20px}#hud{max-width:60vw}}
+
+/* pantalla limpia: panel de datos estrecho pegado a la izquierda (vatios arriba, el resto debajo) y marchas en columna */
+#hud{display:flex!important;flex-direction:column!important;gap:6px!important;left:8px!important;width:236px;max-width:236px!important;padding:8px 10px!important}
+#hud .big .num{font-size:42px;white-space:nowrap}#hud .big .num i{font-size:18px}#hud .pw{display:flex!important;flex-direction:row!important;align-items:center;gap:2px 8px;flex-wrap:wrap}#hud .pill{margin-top:0;font-size:12px;padding:1px 7px;white-space:nowrap}
+#hud .g3,#hud .g2{display:grid!important;gap:4px 10px;border-top:1px solid rgba(255,255,255,.12);padding-top:5px}
+#hud .g3{grid-template-columns:repeat(3,auto)}#hud .g2{grid-template-columns:1fr 1fr}
+#hud .g3 .num{font-size:21px}#hud .g2 .num{font-size:18px}#hud small{font-size:11px}#hud .g3 .num small,#hud .g2 .num small{font-size:11px}
+#gearw{flex-direction:column!important;align-items:stretch;gap:5px!important;padding:6px!important;bottom:150px!important}
+#gearw .gr{display:flex!important;flex-direction:row!important;gap:5px;align-items:center;justify-content:space-between;min-width:0}#gearw .gm{flex:1;text-align:center;display:flex!important;flex-direction:column!important;min-width:64px}
+#gearw .gr button{flex:1;min-width:44px;min-height:44px;font-size:22px}#gearw #bErg{font-size:17px!important}
+#pwr{left:auto!important;right:12px!important;bottom:150px!important}
+#puw{left:auto!important;right:12px!important;bottom:204px!important}
 </style>
 </head>
 <body>
@@ -121,22 +133,19 @@ textarea{width:100%;background:#0b1410;border:1px solid var(--line);border-radiu
   <button id="bGo" class="pri">Empezar</button>
 </div>
 <div id="hud">
-  <div class="r1">
   <div class="big"><small><span id="srcLbl">Potencia (teclado)</span><span id="draft" class="hide">A rueda</span></small><span class="pw"><span class="num"><span id="hP">0</span> <i>W</i></span><span class="pill" id="hWk">– W/kg</span></span></div>
-  <div><small>Velocidad</small><span class="num"><span id="hV">0,0</span> <small>km/h</small></span></div>
-  <div><small>Cadencia</small><span class="num"><span id="hC">–</span> <small>rpm</small></span></div>
-  <div><small>Pulso <b id="hHz"></b></small><span class="num"><span id="hH">–</span> <small>ppm</small></span></div>
+  <div class="g3">
+    <div><small>Velocidad</small><span class="num"><span id="hV">0,0</span> <small>km/h</small></span></div>
+    <div><small>Cadencia</small><span class="num"><span id="hC">–</span> <small>rpm</small></span></div>
+    <div><small>Pulso <b id="hHz"></b></small><span class="num"><span id="hH">–</span> <small>ppm</small></span></div>
   </div>
-  <div class="r2">
-  <div><small>Distancia</small><span class="num"><span id="hD">0,00</span> <small id="hDt">/ 0 km</small></span></div>
-  <div><small>Tiempo</small><span class="num" id="hT">0:00:00</span></div>
-  <div><small>Desnivel +</small><span class="num"><span id="hA">0</span> <small>m</small></span></div>
-  <div><small>Media</small><span class="num"><span id="hAP">0</span> <small>W</small></span></div>
-  <div><small>NP · IF</small><span class="num"><span id="hNP">–</span> <small id="hIF"></small></span></div>
-  <div><small>TSS · kJ</small><span class="num"><span id="hTSS">0</span> <small id="hKJ"></small></span></div>
-  <div class="wide"><small>Firme · altitud</small><span class="surfl"><i id="hSc"></i><span id="hSf">Asfalto</span> · <span id="hE">0</span> m</span></div>
-  <div id="hGw" class="hide"><small>Fantasma</small><span class="num" id="hGh">–</span></div>
+  <div class="g2">
+    <div><small>Distancia</small><span class="num"><span id="hD">0,00</span> <small id="hDt">/ 0 km</small></span></div>
+    <div><small>Tiempo</small><span class="num" id="hT">0:00:00</span></div>
+    <div><small>Desnivel +</small><span class="num"><span id="hA">0</span> <small>m</small></span></div>
+    <div><small>Potencia media</small><span class="num"><span id="hAP">0</span> <small>W</small></span></div>
   </div>
+  <div class="hide"><span id="hNP">–</span><small id="hIF"></small><span id="hTSS">0</span><small id="hKJ"></small><i id="hSc"></i><span id="hSf">Asfalto</span><span id="hE">0</span><div id="hGw" class="hide"><span id="hGh">–</span></div></div>
 </div>
 <div id="grade"><span class="num" id="hG">0,0 %</span><small>pendiente</small></div>
 <div id="seg" class="hide" aria-live="polite"></div>
@@ -145,7 +154,7 @@ textarea{width:100%;background:#0b1410;border:1px solid var(--line);border-radiu
 <div id="side"><canvas id="map"></canvas><canvas id="ahead" aria-label="Perfil de los próximos 2 km"></canvas><div id="riders"><h3>Ciclistas cerca</h3><div id="rList"></div></div></div>
 <canvas id="prof"></canvas>
 <div id="pwr"><button id="pm50" aria-label="Bajar 50 vatios">−50</button><button id="pm10" aria-label="Bajar 10 vatios">−10</button><button id="pp10" aria-label="Subir 10 vatios">+10</button><button id="pp50" aria-label="Subir 50 vatios">+50</button></div>
-<div id="gearw" class="hide"><button id="gDn" aria-label="Bajar marcha">−</button><div><small>Marcha</small><b class="num" id="gNum">11</b><small id="gTxt">50×19</small></div><button id="gUp" aria-label="Subir marcha">+</button><button id="lnL" aria-label="Moverse a la izquierda">◀</button><button id="lnR" aria-label="Moverse a la derecha">▶</button><button id="bTurn" aria-label="Dar la vuelta" title="Dar la vuelta (U)">↩︎</button><button id="bErg" aria-label="Fijar la potencia" title="Potencia fija (E)">W fijos</button></div>
+<div id="gearw" class="hide"><div class="gr"><button id="gDn" aria-label="Bajar marcha">−</button><div class="gm"><small>Marcha</small><b class="num" id="gNum">11</b><small id="gTxt">50×19</small></div><button id="gUp" aria-label="Subir marcha">+</button></div><div class="gr"><button id="lnL" aria-label="Moverse a la izquierda">◀</button><button id="lnR" aria-label="Moverse a la derecha">▶</button><button id="bTurn" aria-label="Dar la vuelta" title="Dar la vuelta (U)">↩︎</button></div><div class="gr"><button id="bErg" aria-label="Fijar la potencia" title="Potencia fija (E)">W fijos</button></div></div>
 <div id="puw" class="hide"><div><small id="puLbl">Power-up</small><b id="puName"></b><small id="puDesc"></small></div><button id="puUse" class="pri">Usar (P)</button></div>
 <div id="keys">↑ ↓ potencia · ← → moverse · Mayús ×5 · Espacio pausa · C cámara · <span id="fps">– fps</span></div>
 <div id="toast" class="hide"></div>
@@ -244,7 +253,7 @@ code{background:#0b1410;padding:1px 5px;border-radius:5px}
     <input type="hidden" id="sBikeT">
     <label class="c"><input type="checkbox" id="sVshift"> Cambios virtuales: cambia de marcha en pantalla (botones o teclas Z / X) y el rodillo endurece o suaviza la resistencia</label>
     <label class="f">Rodillo para los cambios virtuales
-      <select id="sShiftM"><option value="cog">Con Zwift Cog (un solo piñón): cada marcha cambia la resistencia del rodillo</option><option value="pend">Con cassette normal: solo cambia la pendiente</option></select></label>
+      <select id="sShiftM"><option value="erg">Con Zwift Cog, como Zwift (recomendado): el rodillo pone los vatios exactos de tu marcha, velocidad y pendiente</option><option value="cog">Con Zwift Cog, por pendiente (antiguo)</option><option value="pend">Con cassette normal: solo cambia la pendiente</option></select></label>
     <label class="f">Letras del Zwift Click (mando derecho)<select id="sClickMap"><option value="bajar">Todas bajan de marcha</option><option value="mover">Y y B bajan de marcha · Z mueve a la izquierda · A a la derecha</option></select></label>
     <label class="c"><input type="checkbox" id="sWind"> Sonido del viento (sube con la velocidad)</label>
     <label class="c"><input type="checkbox" id="sLoop"> Al acabar la ruta, seguir (si es circular, otra vuelta; si no, da la vuelta y vuelve por el mismo camino)</label>
@@ -370,8 +379,10 @@ code{background:#0b1410;padding:1px 5px;border-radius:5px}
 const $=s=>document.querySelector(s);
 const R=6371000,D2R=Math.PI/180;
 const fmt=(v,d=0)=>v.toLocaleString('es-ES',{minimumFractionDigits:d,maximumFractionDigits:d});
-const set={rider:75,bike:8.5,diff:50,lane:1.6,cam:0,fixed:'150, 180, 210, 250',others:10,pelo:2,autoUp:true,actName:'',quality:'auto',view:'auto',ftp:200,erg:true,ghost:true,bikeT:'carretera',wheelT:'medio',tyreW:28,tyreQ:'serie',tyreP:0,hrmax:0,ring:50,psm:3,clickMap:'bajar',autoWheel:true,tod:'auto',wx:'despejado',vshift:true,shiftMode:'cog',gear:11,contra:5,loop:true,wind:true,traffic:2,pace:'0',pups:true};
+const set={rider:75,bike:8.5,diff:50,lane:1.6,cam:0,fixed:'150, 180, 210, 250',others:10,pelo:2,autoUp:true,actName:'',quality:'auto',view:'auto',ftp:200,erg:true,ghost:true,bikeT:'carretera',wheelT:'medio',tyreW:28,tyreQ:'serie',tyreP:0,hrmax:0,ring:50,psm:3,clickMap:'bajar',autoWheel:true,tod:'auto',wx:'despejado',vshift:true,shiftMode:'erg',gear:11,contra:5,loop:true,wind:true,traffic:2,pace:'0',pups:true};
 try{Object.assign(set,JSON.parse(localStorage.getItem('rodillo3d')||'{}'))}catch(e){}
+// marchas nuevas (como Zwift): se pasa a todo el mundo una vez
+if(!set.gears2){set.gears2=true;if(set.shiftMode!=='pend')set.shiftMode='erg'}
 const saveSet=()=>{try{localStorage.setItem('rodillo3d',JSON.stringify(set))}catch(e){}};
 let toastT=0;
 function toast(m,ms=4500){const t=$('#toast');t.textContent=m;t.classList.remove('hide');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.add('hide'),ms)}
@@ -1946,7 +1957,7 @@ function drawHud(now){
   const gE=$('#hG');gE.textContent=`${fmt(p.g*100,1)} %`;gE.style.color=gradeCol(p.g);
   const ps=+set.psm?`Potencia ${set.psm} s`:'Potencia';$('#srcLbl').textContent=S.src==='teclado'?ps+' (teclado)':ps+' (rodillo)';
   $('#pwr').classList.toggle('hide',!(route&&(S.src==='teclado'||S.ergFree)));
-  $('#gearw').classList.toggle('hide',!(route&&(set.vshift||S.ergFree||BT.cp)&&!(wkCur()&&set.erg&&BT.cp)));$('#gearw').classList.toggle('erg',!!S.ergFree);if(S.ergFree){$('#gNum').textContent=S.ergW;$('#gTxt').textContent='W fijos · + y − cambian 10 W'}else{$('#gNum').textContent=set.gear+1;$('#gTxt').textContent=gearLabel(set.gear)+(BT.cp&&BT.vsG!=null&&set.shiftMode!=='pend'?' · rodillo '+(BT.vsG*100).toFixed(1).replace('.',',')+' %':'')}
+  $('#gearw').classList.toggle('hide',!(route&&(set.vshift||S.ergFree||BT.cp)&&!(wkCur()&&set.erg&&BT.cp)));$('#gearw').classList.toggle('erg',!!S.ergFree);if(S.ergFree){$('#gNum').textContent=S.ergW;$('#gTxt').textContent='W fijos · + y − cambian 10 W'}else{$('#gNum').textContent=set.gear+1;$('#gTxt').textContent=gearLabel(set.gear)+(BT.cp&&set.shiftMode==='erg'&&BT.eSent!=null?' · rodillo '+BT.eSent+' W':BT.cp&&BT.vsG!=null&&set.shiftMode==='cog'?' · rodillo '+(BT.vsG*100).toFixed(1).replace('.',',')+' %':'')}
   puPanel();
   $('#draft').classList.toggle('hide',!(S.draft&&S.run));if(S.draft)$('#draft').textContent=`A rueda −${Math.round((1-S.draft)*100)} % de aire`;
   const gw=$('#hGw');if(GH.data&&route){gw.classList.remove('hide');const gg=ghostGap(),el=$('#hGh');if(gg==null){el.textContent='llegó';el.style.color=''}else{el.textContent=(gg>0?'+':'−')+tfmt(Math.abs(gg));el.style.color=gg>0?'#ff8a6b':'#46d98a'}}else gw.classList.add('hide');
@@ -2010,7 +2021,7 @@ function trModel(){
   return{M:Math.max(45,Math.min(140,M)),cw:Math.max(0,Math.min(.9,cw)),n:TRC.n};
 }
 function trLearn(now){
-  if(!S.run||!BT.cp||BT.calib||wkCur()&&set.erg||!(set.vshift&&set.shiftMode!=='pend'))return;
+  if(!S.run||!BT.cp||BT.calib||wkCur()&&set.erg||!(set.vshift&&set.shiftMode==='cog'))return;
   if(now-(S.tP||0)>1500||now-(S.tS||0)>1500)return;
   TRK.sv+=S.sIn/3.6;TRK.sP+=S.pIn;TRK.k++;
   if(now-TRK.last<2000)return;
@@ -2154,6 +2165,8 @@ const BTK={hr:null};
 function btRemember(role,dev){try{const m=lsGet('r3d_bt')||{};m[role]=m[role]||[];if(!m[role].includes(dev.id)){m[role].push(dev.id);m[role]=m[role].slice(-2)}lsSet('r3d_bt',m)}catch(e){}}
 function btStatus(){
   const t=!!(BT.dev&&BT.dev.gatt&&BT.dev.gatt.connected),h=!!(BTK.hr&&BTK.hr.gatt&&BTK.hr.gatt.connected),c=CLK.devs.some(d=>d.gatt&&d.gatt.connected);
+  // una vez conectado, su botón de arriba desaparece (vuelve a salir si se desconecta)
+  $('#bTrainer').classList.toggle('hide',t);$('#bHr').classList.toggle('hide',h);$('#bClick').classList.toggle('hide',c);
   const el=$('#btSt');if(el)el.innerHTML=[['Rodillo',t],['Pulsómetro',h],['Zwift Click',c]].map(([n,ok])=>`<span class="${ok?'ok':''}">${ok?'✓':'○'} ${n}</span>`).join('');
   return{t,h,c};
 }
@@ -2195,7 +2208,29 @@ function sendGrade(now){
     if(key===BT.lastG&&now-BT.lastSend<5000)return;if(now-BT.lastSend<500)return;
     BT.lastG=key;BT.lastSend=now;const b=new DataView(new ArrayBuffer(3));b.setUint8(0,0x05);b.setInt16(1,v,true);const cp=BT.cp;btq(()=>write(cp,b.buffer));return;
   }
-  if(set.vshift&&set.shiftMode!=='pend'&&S.run){
+  if(set.vshift&&set.shiftMode==='erg'&&S.run){
+    // MARCHAS COMO ZWIFT: el programa calcula los vatios que harían falta en la carretera real
+    // (tu marcha, tu velocidad, la pendiente, el aire, el rebufo) y el rodillo los pone en ERG.
+    // Velocidad virtual = cadencia × desarrollo de la marcha × rueda. Si el rodillo no da cadencia, se saca de la velocidad del volante.
+    const pu=PU.active&&PU.until>S.t?PU.active:null,dtv=Math.min(1,(now-(BT.eT||now))/1000);BT.eT=now;
+    const cadOk=now-(S.tC||0)<2500&&S.cIn>15,spdOk=now-(S.tS||0)<2500&&S.sIn>0;
+    let vv=cadOk?S.cIn/60*GEARS[set.gear]*2.105:spdOk?S.sIn/3.6*GEARS[set.gear]/((+set.ring||50)/14):0;
+    if(!(cadOk||spdOk))vv=0;
+    BT.vvF=BT.vvF==null?vv:BT.vvF+(vv-BT.vvF)*(1-Math.exp(-dtv/1));vv=Math.max(0,BT.vvF);
+    // pendiente: media de ±10 m y entrada progresiva (~2 s) para que no haya tirones
+    const g0=(at(route,Math.max(0,S.dist-10)).g+at(route,S.dist).g+at(route,Math.min(route.total,S.dist+10)).g)/3*set.diff/100;
+    BT.gF=BT.gF==null?g0:BT.gF+(g0-BT.gF)*(1-Math.exp(-dtv/2));
+    const m=set.rider+bikeKg()-(pu==='pluma'?8:0),th=Math.atan(BT.gF),cda=myCdA()*(S.draft||1)*(pu==='aero'?.75:1);
+    let P=(m*9.81*(crrAt(S.dist)*Math.cos(th)+Math.sin(th))+.5*1.225*cda*vv*vv)*vv;P=Math.max(25,Math.min(1500,P));BT.vsP=P;
+    const shifted=BT.kickT&&now-BT.kickT<600&&BT.eShift!==BT.kickT;
+    if(!shifted&&now-(BT.lastSend||0)<700)return;
+    // al cambiar de marcha el salto es inmediato; si no, los vatios cambian como mucho 25 W + 12 % por segundo
+    let tgt=P;if(!shifted&&BT.eSent!=null){const lim=(25+.12*BT.eSent)*Math.min(2,(now-BT.lastSend)/1000);tgt=Math.max(BT.eSent-lim,Math.min(BT.eSent+lim,P))}
+    if(shifted)BT.eShift=BT.kickT;
+    tgt=Math.round(tgt);if(!shifted&&BT.eSent!=null&&Math.abs(tgt-BT.eSent)<3&&now-BT.lastSend<4000)return;
+    BT.eSent=tgt;BT.lastG='ergG'+tgt;BT.lastSend=now;const b=new DataView(new ArrayBuffer(3));b.setUint8(0,0x05);b.setInt16(1,tgt,true);const cp=BT.cp;btq(()=>write(cp,b.buffer));return;
+  }
+  if(set.vshift&&set.shiftMode==='cog'&&S.run){
     // Zwift Cog (piñón único de 14 dientes), en modo simulación (sin vatios fijos, que oscilaban).
     // Todo el efecto de la marcha va en la PENDIENTE, que es lo que el rodillo seguro respeta:
     //  - k = relación de la marcha virtual / relación real (plato/14)
@@ -2887,7 +2922,7 @@ const GEARS=[.75,.87,.99,1.11,1.23,1.38,1.53,1.68,1.86,2.04,2.22,2.40,2.61,2.82,
 const COMBOS=[];[34,50,53].forEach(c=>[10,11,12,13,14,15,17,19,21,24,27,30,34,40,45].forEach(k=>COMBOS.push([c,k,c/k])));
 function gearLabel(i){const r=GEARS[i];let best=COMBOS[0];for(const c of COMBOS)if(Math.abs(Math.log(c[2]/r))<Math.abs(Math.log(best[2]/r)))best=c;return best[0]+'×'+best[1]}
 function gearOffset(){if(!set.vshift)return 0;return Math.max(-.08,Math.min(.08,.1*Math.log(GEARS[set.gear]/GEARS[11])))}
-function shift(d){if(S.ergFree){ergSet(S.ergW+d*10);return}if(!set.vshift)return;set.gear=Math.max(0,Math.min(23,set.gear+d));BT.lastSend=0;BT.lastG=null;BT.kickT=performance.now();BT.kickPrev=BT.vsG??null;if(typeof sendGrade==='function')sendGrade(performance.now());saveSet()}
+function shift(d){if(S.ergFree){ergSet(S.ergW+d*10);return}if(!set.vshift)return;const g0=set.gear;set.gear=Math.max(0,Math.min(23,set.gear+d));if(BT.vvF!=null&&g0!==set.gear)BT.vvF*=GEARS[set.gear]/GEARS[g0];BT.lastSend=0;BT.lastG=null;BT.kickT=performance.now();BT.kickPrev=BT.vsG??null;if(typeof sendGrade==='function')sendGrade(performance.now());saveSet()}
 $('#lnL').onclick=()=>laneMove(-.9);$('#lnR').onclick=()=>laneMove(.9);$('#bTurn').onclick=()=>uTurn();
 $('#gDn').onclick=()=>shift(-1);$('#gUp').onclick=()=>shift(1);$('#bErg').onclick=ergToggle;
 
