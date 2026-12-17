@@ -50,7 +50,9 @@ a{color:#ffb199}
 
 /* barra de arriba en una fila; botones de potencia (W fijos) a la izquierda, junto a las marchas */
 #top{flex-wrap:nowrap!important}#top button{white-space:nowrap}
-#pwr{left:auto!important;right:auto!important;bottom:150px!important;display:grid!important;grid-template-columns:repeat(2,auto);gap:5px!important}#pwr.hide{display:none!important}
+/* marchas arriba, ajustes de vatios debajo (en la misma columna de la izquierda) */
+#gearw{bottom:204px!important}
+#pwr{left:10px!important;right:auto!important;bottom:150px!important;display:grid!important;grid-template-columns:repeat(4,1fr);gap:5px!important}#pwr button{min-width:0!important;padding:0 2px}#pwr.hide{display:none!important}
 #puw{display:none!important}
 #top #bTrainer,#top #bHr,#top #bClick{display:none!important} /* se conecta desde el panel de la ruta (Conectar todo) */
 #map{touch-action:none;pointer-events:auto}
@@ -1977,7 +1979,7 @@ function drawHud(now){
   const gE=$('#hG');gE.textContent=`${Math.round(p.g*100)===0?0:Math.round(p.g*100)} %`;gE.style.color=gradeCol(p.g);
   const ps=+set.psm?`Potencia ${set.psm} s`:'Potencia';$('#srcLbl').textContent=S.src==='teclado'?ps+' (teclado)':ps+' (rodillo)';
   $('#pwr').classList.toggle('hide',!(route&&(S.src==='teclado'||S.ergFree)));
-  {const pw=$('#pwr');if(!pw.classList.contains('hide')){const g=$('#gearw').getBoundingClientRect();pw.style.setProperty('left',(g.width?g.right+8:8)+'px','important');pw.style.setProperty('bottom',(g.width?innerHeight-g.bottom:150)+'px','important')}}
+  {const pw=$('#pwr'),g=$('#gearw');if(!pw.classList.contains('hide')&&g.offsetWidth)pw.style.setProperty('width',g.offsetWidth+'px','important')}
   $('#gearw').classList.toggle('hide',!(route&&(set.vshift||S.ergFree||BT.cp)&&!(wkCur()&&set.erg&&BT.cp)));$('#gearw').classList.toggle('erg',!!S.ergFree);if(S.ergFree){$('#gNum').textContent=S.ergW;$('#gTxt').textContent='W fijos · + y − cambian 10 W'}else{$('#gNum').textContent=set.gear+1;$('#gTxt').textContent=gearLabel(set.gear)+(BT.cp&&set.shiftMode==='erg'&&BT.eSent!=null?' · rodillo '+BT.eSent+' W':BT.cp&&BT.vsG!=null&&set.shiftMode==='cog'?' · rodillo '+(BT.vsG*100).toFixed(1).replace('.',',')+' %':'')}
   puPanel();
   $('#draft').classList.toggle('hide',!(S.draft&&S.run));if(S.draft)$('#draft').textContent=`A rueda −${Math.round((1-S.draft)*100)} % de aire`;
