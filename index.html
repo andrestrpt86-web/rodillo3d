@@ -523,8 +523,11 @@ function at(r,d){
   const L=a=>a[i]+(a[i+1]-a[i])*t;
   // dirección continua: se interpola entre las direcciones de los puntos (antes iba a saltos en las curvas)
   if(!r.hxA||r.hxA.length!==r.n){const H=new Float32Array(r.n),Z2=new Float32Array(r.n),w=Math.max(2,Math.round(10/r.step));for(let k=0;k<r.n;k++){const a=Math.max(0,k-w),b=Math.min(r.n-1,k+w);let hx=r.x[b]-r.x[a],hz=r.z[b]-r.z[a];const h=Math.hypot(hx,hz)||1;H[k]=hx/h;Z2[k]=hz/h}r.hxA=H;r.hzA=Z2}
-  let hx=r.hxA[i]+(r.hxA[i+1]-r.hxA[i])*t,hz=r.hzA[i]+(r.hzA[i+1]-r.hzA[i])*t;const h=Math.hypot(hx,hz)||1;
-  return {x:L(r.x),z:L(r.z),e:L(r.e),g:L(r.g),lat:L(r.lat),lon:L(r.lon),hx:hx/h,hz:hz/h};
+  // curva suave (Catmull-Rom): posición y dirección sin esquinas entre puntos, el giro cambia de forma progresiva
+  const i0=i>0?i-1:i,i3=i+2<r.n?i+2:i+1,t2=t*t,t3=t2*t;
+  const C=a=>.5*(2*a[i]+(-a[i0]+a[i+1])*t+(2*a[i0]-5*a[i]+4*a[i+1]-a[i3])*t2+(-a[i0]+3*a[i]-3*a[i+1]+a[i3])*t3);
+  let hx=C(r.hxA),hz=C(r.hzA);const h=Math.hypot(hx,hz)||1;
+  return {x:C(r.x),z:C(r.z),e:L(r.e),g:L(r.g),lat:L(r.lat),lon:L(r.lon),hx:hx/h,hz:hz/h};
 }
 function demoGPX(){
   const lat0=40.62,lon0=-4.0,kx=Math.cos(lat0*D2R)*R*D2R,kz=R*D2R,pts=[];
