@@ -218,7 +218,7 @@ code{background:#0b1410;padding:1px 5px;border-radius:5px}
   <div class="card">
     <h1>Pedalea tus rutas en <b>3D</b></h1>
     <p>Elige por dónde quieres rodar hoy.</p>
-    <div class="modes"><button id="mStr"><b>Ruta de Strava</b><small>Tus rutas reales, con su relieve y sus pueblos</small></button><button id="mVW"><b>Mundo virtual</b><small>Una isla mágica con cinco etapas de más de 20 km</small></button></div>
+    <div class="modes"><button id="mStr"><b>Ruta de Strava</b><small>Tus rutas reales, con su relieve y sus pueblos</small></button><button id="mVW"><b>Mundo virtual</b><small>Una isla mágica con nueve etapas, puertos como Rates, Bèrnia o Tudons, y rodada libre</small></button></div>
     <div id="drop">Otras opciones, o suelta aquí un archivo GPX, TCX o FIT
       <div class="row" style="justify-content:center"><label class="pri btnl" for="file">Elegir archivo</label><button id="bLib">Mis rutas guardadas</button><button id="bDemo">Probar con ruta de ejemplo</button><button id="bMk">Crear ruta</button><button id="bRoam">Rodada libre</button></div>
       <div id="recov" class="stv hide" style="margin-top:12px"></div>
@@ -507,7 +507,7 @@ function buildRoute(pts,name){
   const raw=cum[cum.length-1];
   if(raw<300)throw new Error('La ruta es demasiado corta (menos de 300 m).');
   if(raw>600000)throw new Error('La ruta pasa de 600 km. Divídela en etapas más cortas.');
-  const step=Math.max(5,raw/40000),n=Math.floor(raw/step)+1;
+  const step=Math.max(VW.is({lat0,lon0})?3:5,raw/40000),n=Math.floor(raw/step)+1;
   const X=new Float64Array(n),Z=new Float64Array(n),E=new Float64Array(n),LA=new Float64Array(n),LO=new Float64Array(n);
   let j=0;
   for(let i=0;i<n;i++){
@@ -562,18 +562,21 @@ const VW=(()=>{
   const vn=(x,y)=>{const i=Math.floor(x),j=Math.floor(y),u=ss(x-i),v=ss(y-j);return(hs(i,j)*(1-u)+hs(i+1,j)*u)*(1-v)+(hs(i,j+1)*(1-u)+hs(i+1,j+1)*u)*v};
   const fb=(x,y)=>vn(x,y)*.55+vn(x*2.1+7,y*2.1+3)*.3+vn(x*4.3+1,y*4.3+9)*.15;
   // costa: radio según el ángulo (0 = este, 90 = sur, 180 = oeste, 270 = norte)
-  const rad=a=>8600+900*Math.sin(2*a+.5)+650*Math.cos(3*a+1.2)+330*Math.sin(5*a+2);
+  const rad=a=>10800+1000*Math.sin(2*a+.5)+700*Math.cos(3*a+1.2)+380*Math.sin(5*a+2);
   const q=(x,z)=>Math.hypot(x,z/.86)/rad(Math.atan2(z/.86,x));
-  const PK=[900,-2900]; // cima del volcán
+  const PK=[700,-3700]; // cima del volcán
+  // trazado y altitud reales (OpenStreetMap y relieve Terrarium): metros entre curva y curva, y altitud cada 250 m
+  const RE={rates:['288 283 279 283 293 305 315 334 357 373 391 414 429 447 463 479 491 505 531 550 559 578 591 596','-57 -34,-86 102,-52 -51,-52 72,-291 354,-65 87,-20 285,23 60,15 11,32 3,83 -20,46 6,119 47,18 16,21 37,8 41,-8 68,-33 94,-24 34,1 19,-61 28,-2 10,23 4,1 5,-7 5,-56 25,-20 -6,0 -16,41 -123,12 -69,-1 -24,-6 -15,-31 -27,-9 -1,-7 28,-17 38,-39 62,-13 35,-11 17,-33 31,-11 -7,-77 -20,-61 -29,-48 -2,-20 7,-10 11,-51 100,-15 59,6 38,14 26,74 56,5 10,-3 11,-21 26,-25 58,-12 15,-22 0,-23 -27,-11 -3,-9 5,-31 37,-57 16,-68 -23,-38 -40,-14 -1,-10 5,-3 23,24 26,68 56,54 26,44 1,28 9,130 80,36 37,18 33,87 27,51 27,55 51,74 55,10 29,3 37,8 13,13 2,54 -22,31 9,41 26,24 45,32 30,85 0,60 19,59 32,41 52,50 41,19 1,95 -26,79 14,79 -1,42 -19,43 -43,9 -3,47 2,50 20,21 9,20 22,9 4,20 -3,22 -14,-5 -3'],tudons:['430 431 432 439 457 477 483 492 506 515 529 544 556 560 559 565 577 589 600 612 627 639 651 662 673 690 703 712 733 750 762 775 793 811 828 847 867 883 903 917 929 939 951 963 977 995 1008 1019','-10 4,-25 -42,-30 8,-17 -97,-12 1,-31 -9,-29 -17,-27 4,-120 36,-61 -8,-58 -33,-19 3,-45 23,-35 0,-18 -7,-53 -38,-7 -27,31 -90,8 -54,1 -22,-8 -44,25 -45,-2 -33,35 -41,-2 -17,-10 -8,-72 -4,-52 -24,-43 1,-70 23,-58 50,-19 2,-10 -7,-3 -11,5 -20,23 -51,1 -24,-6 -12,-23 -8,-51 10,-16 -7,-20 -24,-8 -34,-9 -13,-101 -67,-31 -13,-29 -5,-54 18,-111 13,-42 -13,-21 -1,-32 20,-12 19,-12 37,-18 7,-14 -9,-35 -74,-21 -22,-21 -5,-60 2,-25 -6,-53 -37,-29 -34,-8 -4,-22 6,-19 30,-21 13,-14 2,-45 -5,-36 1,-25 -8,-29 -25,-56 -23,-40 -30,-16 -1,-28 15,-15 3,-85 -21,-28 -13,-44 -47,-44 -4,-22 -8,-30 -42,-22 -56,-6 -50,5 -48,27 -102,106 -219,11 -50,-3 -39,6 -36,26 -22,32 -41,12 -42,-9 -16,-31 -26,-22 -42,-32 -39,-88 -36,-22 -13,-12 -25,-7 -47,2 -14,18 -31,-6 -14,-13 -2,-38 24,-29 0,-61 -16,-72 -11,-35 -11,-14 -10,-31 -66,6 -24,28 -60,-6 -22,-16 0,-23 38,-20 14,-14 3,-17 -6,-71 -42,-32 -2,-16 4,-37 28,-11 15,-12 28,-3 49,-9 8,-9 1,-52 -18,-38 -54,-26 -53,-33 -44,-42 -11,-61 4,-16 -3,-13 -13,-16 -35,-19 -24,-31 -20,-29 -1,-27 15,-13 21,10 48,-9 27,-14 14,-34 9,-22 23,6 39,-9 66,22 34,-2 15,-11 12,-20 2,-52 -20,-6 -16,4 -12,34 -16,4 -13,-3 -9,-32 -39,-20 -45,4 -25,18 -34,0 -13,-28 -32,-27 -43,-50 -97,-31 -85,-35 -172,2 -20,27 -34,10 -41,-1 -20,-33 -46,-20 -37,-36 -38,-21 -44,-35 -29,-29 -33,-45 -100,-35 -24,-34 -9,-6 -9,14 -16,39 -16,-2 -62,15 -92,16 -7,28 19,10 -6,-1 -12,-20 -38,-33 -22,-58 -17,-34 -25,-13 -5,-11 7,-5 32,-29 17,-15 3,-85 -3,-38 9,-75 35,-88 12,-25 -7,-16 -13,-6 -14,1 -27,-9 -12,-26 -7,-75 -3,-19 -9,-16 -17,-23 -13,0 -14,13 -5,34 29,11 1,176 -47,17 -8,24 -25,25 -17,6 -9,1 -13,-32 -112,5 -15,19 -28,13 -2,39 9,77 0,39 18,11 -11,-11 -11,-104 -38,-34 -27,-31 -5,-41 6,-41 42,-21 66,6 38,-9 11,-24 6,-19 -3,-50 -27,-49 -39,-1 -13,9 -5,57 23,16 -4,20 -28,9 -51,7 -14,22 -32,34 -32,56 -29,102 -22,10 -7,3 -11,-8 -13,-45 -30,-159 -86,-80 -54,-58 -20,-36 -21,-42 -13,-50 -30,-2 -11,5 -13,32 -25,7 -14,1 -107,-67 -165,-8 -30,-3 -46'],bernia:['197 198 202 210 220 230 238 246 255 263 277 291 308 328 342 351 367 388 407 421 431 436 440 442 444 439 438 448 461 472 486 503 518 526 540 555 570 584 592 603 613 616 613 609 609 615 618','-7 10,-86 266,8 34,-3 80,-26 149,-7 156,4 53,-7 154,-19 93,-41 127,-9 10,-20 6,-76 -1,-37 20,-14 15,-75 130,-39 26,-65 17,-19 12,-11 14,-37 86,-17 27,-47 38,-43 14,-67 38,-33 49,-25 22,-13 8,-37 10,-26 29,-21 71,-9 13,-115 73,-66 61,-13 0,-10 -12,-2 -15,8 -27,-11 -17,-25 -3,-44 28,-14 18,-55 116,-63 68,-4 11,3 38,-5 11,-21 8,-37 -8,-33 16,-31 0,-49 10,-61 24,-78 52,-37 39,-14 54,-21 24,7 32,-4 10,-8 6,-12 -1,-9 -14,24 -61,6 -30,-1 -39,-5 -10,-9 -4,-17 5,-16 44,-21 21,-29 15,-44 7,-50 43,-21 31,-16 39,9 55,-5 31,-68 78,-30 16,-8 9,-14 39,-15 76,-40 42,-69 45,-64 65,-66 45,-178 169,-79 145,7 23,26 21,100 29,14 9,3 10,-8 51,-14 35,-79 57,-8 11,7 75,11 24,17 23,5 17,-11 75,0 50,-5 29,-25 67,-31 36,-9 21,-15 80,-17 31,0 66,-16 78,-27 36,-22 47,-85 73,0 16,28 54,5 19,-5 30,-11 21,-18 13,-81 4,-6 11,8 25,0 19,-29 69,7 10,7 2,84 9,19 13,1 28,-22 79,0 15,5 6,28 3,51 -31,9 2,12 10,0 17,-99 71,-66 -4,-34 6,-30 14,-35 21,-29 41,-53 36,-14 0,-30 -26,-28 -12,-30 4,-18 13,-21 27,-77 47,-48 64,-17 5,-27 -20,-23 -3,-35 37,-28 49,-29 16,-10 12,1 62,-12 68,-18 37,-42 44,1 15,21 22,1 29,-5 21,-61 103,-41 163,-30 48,-47 28,-19 20,-42 134,-5 40,15 79,-15 73,0 85,14 4,5 -4,64 -99,13 0,16 12,22 25,2 14,-12 11,-34 8,-5 8,-13 35,4 54,-2 18,-9 15,-57 56,-21 35,-2 21,13 78,-1 67,-17 44,-49 79,-3 11,7 59,15 15,21 2,39 -20,63 -54,52 -18,34 -19,47 -33,65 -78,18 -14,69 7,48 -3,85 -28,17 4,7 13,-2 36,-20 42,4 36,12 16,10 5,8 3,32 -6,11 3,20 16,78 6,42 -11,41 -31,15 -2,20 19,21 32,41 11,52 -6,9 7,4 11'],fus:['70 73 84 97 111 126 145 162 176 186 191 194 213 231 237 251 262 260','4 -55,-14 -57,0 -38,9 -34,1 -28,-9 -15,-53 -36,-20 -3,-44 9,-87 -56,-13 -3,-65 16,-24 -8,-26 -44,-97 -91,-58 -81,-45 -41,-41 -22,-43 -7,-56 14,-28 -11,-18 -31,-15 -14,-12 2,-33 21,-9 -1,-13 -10,-19 -142,8 -72,35 -124,-5 -11,-4 -3,-13 3,-27 45,-39 25,-91 3,-24 -5,-18 -10,-36 -42,-16 -54,-36 -70,-16 -19,-18 -11,-65 -92,-80 -71,-77 -92,-28 -21,-16 -1,-13 6,-9 17,15 196,23 41,-5 13,-15 4,-8 -3,-12 -86,-18 -47,-14 -64,-45 -64,4 -46,7 -21,20 -25,52 -23,69 -3,14 -8,54 -89,7 -30,-4 -53,24 -95,-25 -72,13 -74,-29 -75,6 -31,16 -30,97 -84,35 -48']};
+  let FA=null,FK=null,FP=[];const FG=100,FX=-13500,FZ=-11500,FW=271,FH=231;
   function H(x,z){
     const k=q(x,z),n=fb(x/1500+20,z/1500+40)-.5;
     if(k>=1)return -3;
-    const land=ss((1-k)/.034);
+    const land=ss((1-k)/.027);
     let h=9+42*ss((1-k)/.5)+n*46*ss((1-k-.04)/.3);
     const dv=Math.hypot(x-PK[0],z-PK[1]),a=Math.atan2(z-PK[1],x-PK[0]);
     h+=1010*Math.exp(-Math.pow(dv/2050,1.55))*(1+.035*Math.sin(a*7+dv/500)*ss(dv/900))-320*Math.exp(-Math.pow(dv/300,2)); // cono con barrancos y cráter
-    h+=330*Math.exp(-Math.pow((x+4700)/1500,2)-Math.pow((z-300)/3000,2))*(.75+.6*fb(x/900,z/900));                // sierra del oeste
-    h+=120*ss((1-Math.hypot((x-4300)/3000,(z-2700)/2300))/.35);                                                   // meseta de los viñedos
+    if(FA){const u=Math.max(0,Math.min(FW-1.01,(x-FX)/FG)),v=Math.max(0,Math.min(FH-1.01,(z-FZ)/FG)),i=u|0,j=v|0,a=u-i,b=v-j,c=j*FW+i,B=A=>(A[c]*(1-a)+A[c+1]*a)*(1-b)+(A[c+FW]*(1-a)+A[c+FW+1]*a)*b,kk=B(FK);
+      if(kk>.002){h=h*(1-kk)+(B(FA)+n*30*(1-kk))*kk;for(const m of FP)h+=m[2]*Math.exp(-Math.pow(Math.hypot(x-m[0],z-m[1])/m[3],2))}}
     return -3+(h+3)*land;
   }
   const cr=P=>{const o=[];for(let i=0;i<P.length-1;i++){const a=P[Math.max(0,i-1)],b=P[i],c=P[i+1],d=P[Math.min(P.length-1,i+2)],n=Math.max(2,Math.ceil(Math.hypot(c[0]-b[0],c[1]-b[1])/8));
@@ -589,19 +592,54 @@ const VW=(()=>{
     const u=env(1),l=env(-1);e=u.map((v,i)=>(v+l[i])/2);
     if(e0!=null)e=e.map((v,i)=>Math.max(e0-D*i,Math.min(e0+D*i,v)));if(e1!=null)e=e.map((v,i)=>Math.max(e1-D*(n-1-i),Math.min(e1+D*(n-1-i),v)));
     const k=box(e,8,loop);return loop?k:k.map((v,i)=>{const w=ss(Math.min(i,n-1-i)/16);return e[i]*(1-w)+v*w})}
-  // radio del cono para cada altura (media de todas las direcciones hacia donde sube el puerto)
-  const rinv=(e,a)=>{let lo=330,hi=4200;const h=r=>H(PK[0]+r*Math.cos(a),PK[1]+r*Math.sin(a));for(let i=0;i<24;i++){const m=(lo+hi)/2;if(h(m)>e)lo=m;else hi=m}return(lo+hi)/2};
-  // puerto: la carretera rodea el volcán por la ladera y gira en herraduras amplias (radio 32 m) dentro de un sector
-  function climb(p0,e0,et,ac,half,dir,gr){
-    let x=p0[0],z=p0[1],e=e0,s=0,hd=Math.atan2(PK[1]-z,PK[0]-x),turn=0,td=0,free=0;const o=[[x,z,e]],ds=5,wr=a=>Math.atan2(Math.sin(a),Math.cos(a));
-    while(e<et&&s<30000){
-      const a=Math.atan2(z-PK[1],x-PK[0]),r=Math.hypot(x-PK[0],z-PK[1]),g=gr*Math.min(1,.4+s/900)*(1+.16*Math.sin(s/620)+.1*Math.sin(s/233+1))*(turn?.55:1);
-      if(turn){hd+=td*ds/32;turn-=ds/32;if(turn<=0){turn=0;free=260}}
-      else{free-=ds;const inw=Math.max(0,Math.min(.92,(r-rinv(e+8,a))/160)),tan=a+dir*Math.PI/2,want=Math.atan2(Math.sin(tan)*Math.sqrt(1-inw*inw)-Math.sin(a)*inw,Math.cos(tan)*Math.sqrt(1-inw*inw)-Math.cos(a)*inw),d=wr(want-hd);
+  // puerto: la carretera sube por la ladera de una montaña C y gira en herraduras amplias (radio 32 m) dentro de un sector.
+  // L = longitud, gain = desnivel, pf(t) = forma del perfil (se normaliza para clavar el desnivel)
+  function climb(p0,e0,C,o){
+    const {L,gain,pf,ac,half,dir:d0,lo:lo0=60,hi:hi0=3400,RS=1500}=o,ds=5,N=Math.round(L/ds);let dir=d0;
+    const w=[];let sw=0;for(let i=0;i<N;i++){const t=(i+.5)/N,v=pf(t)*Math.min(1,.45+t*L/700,.5+(1-t)*L/500);w.push(v);sw+=v}
+    const rinv=(e,a)=>{let lo=lo0,hi=hi0;const h=r=>H(C[0]+r*Math.cos(a),C[1]+r*Math.sin(a));for(let i=0;i<22;i++){const m=(lo+hi)/2;if(h(m)>e)lo=m;else hi=m}return(lo+hi)/2};
+    let x=p0[0],z=p0[1],e=e0,hd=Math.atan2(C[1]-z,C[0]-x),turn=0,td=0,free=0;const out=[[x,z,e]],wr=a=>Math.atan2(Math.sin(a),Math.cos(a));
+    for(let i=0;i<N;i++){
+      const a=Math.atan2(z-C[1],x-C[0]),r=Math.hypot(x-C[0],z-C[1]);
+      if(turn){hd+=td*ds/32;turn-=ds/32;if(turn<=0){turn=0;free=240}}
+      else{free-=ds;const inw=Math.max(-.12,Math.min(.92,(r-rinv(e+6,a))/160)),k=Math.sqrt(1-inw*inw),tan=a+dir*Math.PI/2,want=Math.atan2(Math.sin(tan)*k-Math.sin(a)*inw,Math.cos(tan)*k-Math.cos(a)*inw),d=wr(want-hd);
         hd+=Math.max(-ds/60,Math.min(ds/60,d));
-        if(free<=0&&r<3000&&dir*wr(a-ac)>half*Math.min(1.5,1500/r)&&et-e>45){dir=-dir;turn=Math.PI*.98;td=wr(a+Math.PI-hd)>0?1:-1}}
-      x+=Math.cos(hd)*ds;z+=Math.sin(hd)*ds;e+=g*ds;s+=ds;o.push([x,z,e])}
-    return o}
+        if(free<=0&&r<hi0*.8&&dir*wr(a-ac)>half*Math.min(1.7,RS/r)&&(N-i)*ds>400&&Math.abs(inw)<.7){dir=-dir;turn=Math.PI*.98;td=wr(a+Math.PI-hd)>0?1:-1}}
+      x+=Math.cos(hd)*ds;z+=Math.sin(hd)*ds;e+=gain*w[i]/sw;out.push([x,z,e])}
+    return out}
+  const giro=(P,C)=>{const a=P[P.length-9],b=P[P.length-1];return Math.sign((b[0]-C[0])*(b[1]-a[1])-(b[1]-C[1])*(b[0]-a[0]))||1};
+  // la otra vertiente: sube desde otro sitio y rodea la cima hasta enlazar con el primer puerto sin cambiar de sentido (devuelve la bajada)
+  function otra(p1,e1,C,up,o){
+    let p0=p1,e0=e1,pre=null;
+    if(o.pie){const a=o.pa!=null?o.pa:Math.atan2(p1[1]-C[1],p1[0]-C[0]);p0=[C[0]+o.pie*Math.cos(a),C[1]+o.pie*Math.sin(a)];const V=o.via||[],q=res(cr([p1,...V,p0]));const e=prof(q,.06,e1,null);e0=e[e.length-1];pre=q.map((p,i)=>[p[0],p[1],e[i]]);o={...o,ac:a}}
+    const T0=up[up.length-1],gain=T0[2]-e0;let best=null,bs=1e9;
+    for(const h of o.fix?[o.fix[0]]:[.5,.4,.62,.3,.75])for(const d of o.fix?[o.fix[1]]:[-1,1])for(const q of o.fix?[o.fix[2]]:[1,1.06,.94,1.13,.88]){const c=climb(p0,e0,C,{...o,L:gain/(o.gr*q),gain,half:h,dir:d});if(giro(c,C)!==-giro(up,C))continue;
+      const E=c[c.length-1],rE=Math.hypot(E[0]-C[0],E[1]-C[1]),rT=Math.hypot(T0[0]-C[0],T0[1]-C[1]),cw=giro(c,C);let da=(Math.atan2(T0[1]-C[1],T0[0]-C[0])-Math.atan2(E[1]-C[1],E[0]-C[0]))*cw;while(da<0)da+=2*Math.PI;while(da>2*Math.PI)da-=2*Math.PI;
+      // cruces consigo misma o con la otra vertiente: descartar
+      const G=new Set(up.slice(0,-60).map(p=>Math.round(p[0]/14)+','+Math.round(p[1]/14)));let bad=0;for(const p of c)for(const u of[-1,0,1])for(const v of[-1,0,1])if(G.has((Math.round(p[0]/14)+u)+','+(Math.round(p[1]/14)+v)))bad++;
+      const sc=bad*50+da*Math.max(rE,rT)+Math.abs(rE-rT)*2;if(sc<bs){bs=sc;best={c,E,rE,rT,cw,da,fix:[h,d,q]}}}
+    if(!o.fix&&typeof FIXLOG!=='undefined')FIXLOG.push(best.fix);
+    const {c,E,rE,rT,cw,da}=best,aE=Math.atan2(E[1]-C[1],E[0]-C[0]),m=Math.max(4,Math.ceil(da*(rE+rT)/2/5));
+    for(let i=1;i<=m;i++){const t=i/m,rr=rE+(rT-rE)*ss(t),an=aE+cw*da*t;c.push([C[0]+rr*Math.cos(an),C[1]+rr*Math.sin(an),E[2]+(T0[2]-E[2])*t])}
+    if(pre)c.unshift(...pre.slice(0,-1));
+    return c.reverse()}
+  // puerto real: se gira para que vaya de A hacia B, conservando todas sus curvas
+  function real(k,A,ang,e0){
+    const E=RE[k][0].split(' ').map(Number),P=[[0,0]];for(const q of RE[k][1].split(',')){const [a,b]=q.split(' ').map(Number),l=P[P.length-1];P.push([l[0]+a,l[1]+b])}
+    const Z=P[P.length-1],g=ang-Math.atan2(Z[1],Z[0]),c=Math.cos(g),s=Math.sin(g);let q=res(P,5);for(let t=0;t<2;t++){const x=box(q.map(v=>v[0]),1),z=box(q.map(v=>v[1]),1);q=q.map((v,i)=>i&&i<q.length-1?[x[i],z[i]]:v)}
+    const n=q.length-1,m=(E.length-1);return q.map((v,i)=>{const u=i/n*m,j=Math.min(m-1,u|0),t=u-j;return[A[0]+v[0]*c-v[1]*s,A[1]+v[0]*s+v[1]*c,e0+E[j]+(E[j+1]-E[j])*t-E[0]]})}
+  // carretera sinuosa de largo dado entre dos puntos, con la pendiente repartida
+  function sinuosa(a,b,L,w,ea,eb,seed,nc){
+    const d=[b[0]-a[0],b[1]-a[1]],l=Math.hypot(...d),n=[-d[1]/l,d[0]/l],mk=A=>{const P=[],M=w*4;for(let i=0;i<=M;i++){const t=i/M,s=Math.sin(t*w*Math.PI+seed)*A*(1+.35*Math.sin(t*9+seed*2))*Math.min(1,t*6,(1-t)*6)+(nc||0)*Math.sin(t*Math.PI);P.push([a[0]+d[0]*t+n[0]*s,a[1]+d[1]*t+n[1]*s])}return res(cr(P),5)};
+    const len=P=>P.reduce((s,p,i)=>i?s+Math.hypot(p[0]-P[i-1][0],p[1]-P[i-1][1]):0,0);let lo=0,hi=1500;for(let i=0;i<22;i++){const m=(lo+hi)/2;if(len(mk(m))<L)lo=m;else hi=m}
+    const P=mk(lo),N=P.length-1;let s=0;const c=P.map((_,i)=>{const t=i/N;return i?(s+=(1+.13*Math.sin(t*19+seed)+.08*Math.sin(t*43))*Math.min(1,.3+t*12,.3+(1-t)*12)):0});return P.map((p,i)=>[p[0],p[1],ea+(eb-ea)*c[i]/s])}
+  // moldea las montañas a partir de las carreteras: cada ladera toma la altura de los tramos que tiene cerca
+  function campo(roads,picos){
+    const S=[];for(const a of roads)for(let i=0;i<a.length;i+=10)S.push(a[i]);const G=new Map(),C=600;for(const p of S){const k=Math.floor(p[0]/C)+','+Math.floor(p[1]/C);let A=G.get(k);if(!A)G.set(k,A=[]);A.push(p)}
+    const A=new Float32Array(FW*FH),K=new Float32Array(FW*FH);
+    for(let j=0;j<FH;j++)for(let i=0;i<FW;i++){const x=FX+i*FG,z=FZ+j*FG,gx=Math.floor(x/C),gz=Math.floor(z/C);let sw=0,se=0,dm=1e9;for(let u=-3;u<=3;u++)for(let v=-3;v<=3;v++){const q=G.get((gx+u)+','+(gz+v));if(q)for(const p of q){const d2=(p[0]-x)**2+(p[1]-z)**2,w=1/((d2+900)*(d2+900));sw+=w;se+=w*p[2];if(d2<dm)dm=d2}}
+      if(sw){const d=Math.sqrt(dm);A[j*FW+i]=se/sw;K[j*FW+i]=Math.exp(-Math.pow(Math.max(0,d-150)/720,2))}}
+    FA=A;FK=K;FP=picos}
   let net=null;
   function build(){
     if(net)return net;
@@ -610,31 +648,42 @@ const VW=(()=>{
     const N=96,ring=[];for(let i=0;i<N;i++){const a=i/N*2*Math.PI;ring.push(pt(a,235+60*Math.sin(a*9)+45*Math.sin(a*14+1)))}
     let rp=res(cr([...ring,ring[0]]));rp.pop();const re=prof(rp,.06,null,null,true);
     const idx=deg=>{const a=deg*RD;let b=0,m=9;rp.forEach((p,i)=>{let d=Math.abs(Math.atan2(p[1]/.86,p[0])-a);d=Math.min(d,2*Math.PI-d);if(d<m){m=d;b=i}});return b};
-    const nd={puerto:idx(90),este:idx(8),norte:idx(-74),oeste:idx(178)},at=k=>({p:rp[nd[k]],e:re[nd[k]]});
-    const arc=(a,b,dir)=>{const o=[],n=rp.length;let i=nd[a];for(;;){o.push([rp[i][0],rp[i][1],re[i]]);if(i===nd[b]&&o.length>1)break;i=(i+dir+n)%n}return o};
+    const nd={puerto:idx(90),fus:idx(55),este:idx(8),cala:idx(-31),norte:idx(-74),drag:idx(-140),oeste:idx(178)},at=k=>({p:rp[nd[k]],e:re[nd[k]]});
+    const arc=(a,b)=>{const o=[],n=rp.length;let i=nd[a];for(;;){o.push([rp[i][0],rp[i][1],re[i]]);if(i===nd[b]&&o.length>1)break;i=(i-1+n)%n}return o};
     const road=(C,cap,e0,e1)=>{const p=res(cr(C)),e=prof(p,cap,e0,e1);return p.map((v,i)=>[v[0],v[1],e[i]])};
-    const vil=[-1500,3300],cru=[-300,900];
-    const v1=road([at('puerto').p,[-350,5900],[-1250,4900],vil],.055,at('puerto').e,null),ev=v1[v1.length-1][2];
-    const v2=road([vil,[-1650,2300],[-700,1700],cru],.055,ev,null),ec=v2[v2.length-1][2];
-    R.v1=v1;R.v2=v2;const et=880;
-    R.volcan=climb(cru,ec,et,1.75,.5,1,.076);const T0=R.volcan[R.volcan.length-1],top=[T0[0],T0[1]];
-    // cara norte: sube hasta el borde del cráter y lo rodea hasta la cima
-    const giro=P=>{const a=P[P.length-9],b=P[P.length-1];return Math.sign((b[0]-PK[0])*(b[1]-a[1])-(b[1]-PK[1])*(b[0]-a[0]))||1};
-    let N0=null;for(const h of[.5,.42,.6,.36,.7])for(const d of[-1,1]){if(N0)break;const c=climb(at('norte').p,at('norte').e,et,-1.75,h,d,.074);if(giro(c)===-giro(R.volcan))N0=c}
-    const L=N0[N0.length-1],aL=Math.atan2(L[1]-PK[1],L[0]-PK[0]),rL=Math.hypot(L[0]-PK[0],L[1]-PK[1]),rT=Math.hypot(top[0]-PK[0],top[1]-PK[1]);
-    const cw=giro(N0);let da=(Math.atan2(top[1]-PK[1],top[0]-PK[0])-aL)*cw;while(da<0)da+=2*Math.PI;while(da>2*Math.PI)da-=2*Math.PI;
-    const m=Math.ceil(da*rL/5);for(let i=1;i<=m;i++){const t=i/m,rr=rL+(rT-rL)*ss(t),an=aL+cw*da*t;N0.push([PK[0]+rr*Math.cos(an),PK[1]+rr*Math.sin(an),L[2]+(T0[2]-L[2])*t])}
-    R.bajada=N0.reverse();
-    R.vinas=road([cru,[900,1500],[2300,1900],[3100,2900],[4500,3100],[5500,2200],[6500,1500],at('este').p],.06,ec,at('este').e);
-    R.sierra=road([vil,[-2700,3000],[-3500,2000],[-3900,900],[-4800,700],[-5000,-300],[-5900,-500],[-6500,100],at('oeste').p],.075,ev,at('oeste').e);
-    R.sur=arc('puerto','este',-1);R.levante=arc('este','norte',-1);R.poniente=arc('norte','oeste',-1);R.suroeste=arc('oeste','puerto',-1);
-    return net={R,top,vil,cru,puerto:at('puerto').p,este:at('este').p,norte:at('norte').p,oeste:at('oeste').p}}
+    const vil=[-1900,4100],cru=[-300,900],on=(k,b)=>t=>1+k*Math.sin(t*17+b)+k*.6*Math.sin(t*41+b*2),ult=a=>a[a.length-1],xy=p=>[p[0],p[1]];
+    // los cuatro puertos de verdad, con sus curvas
+    const F0=at('fus'),C0=at('cala'),D0=at('drag'),O0=at('oeste'),ev=54,ec=84;
+    R.fus=real('fus',F0.p,-1.95,F0.e);const lav=xy(ult(R.fus)),eL=ult(R.fus)[2];
+    R.rates=real('rates',vil,3.3,ev);R.bernia=real('bernia',C0.p,2.42,C0.e);R.tudons=real('tudons',D0.p,.5,D0.e);
+    const tR=ult(R.rates),tB=ult(R.bernia),tT=ult(R.tudons);
+    R.ratesb=sinuosa(xy(tR),O0.p,7200,5,tR[2],O0.e,.6,500);
+    R.berniab=sinuosa(xy(tB),lav,7600,7,tB[2],eL,1.4);
+    R.tudonsb=sinuosa(xy(tT),cru,9200,8,tT[2],ec,2.1,500);
+    // dos cumbres a los lados de cada paso, para que sea un coll
+    const pic=(a,A,w,o)=>{const i=a.length-1,q=a[i-30],d=Math.atan2(a[i][1]-q[1],a[i][0]-q[0]);return[-1,1].map(k=>[a[i][0]+Math.cos(d+k*Math.PI/2)*o,a[i][1]+Math.sin(d+k*Math.PI/2)*o,A*(k>0?1:.7),w])};
+    campo([R.fus,R.rates,R.bernia,R.tudons,R.ratesb,R.berniab,R.tudonsb],[...pic(R.rates,150,330,680),...pic(R.bernia,170,380,760),...pic(R.tudons,230,420,860)]);
+    R.v1=road([at('puerto').p,[-350,7300],[-1350,6100],vil],.055,at('puerto').e,ev);
+    R.v2=road([vil,[-1750,3000],[-700,2000],cru],.055,ev,ec);
+    R.vin1=road([cru,[800,1500],[2000,2400],[(2000+lav[0])/2+100,(2400+lav[1])/2-200],lav],.055,ec,eL);
+    {const e=at('este').p;R.vin2=road([lav,[lav[0]*.72+e[0]*.28,lav[1]*.72+e[1]*.28-350],[lav[0]*.4+e[0]*.6,lav[1]*.4+e[1]*.6+300],e],.06,eL,at('este').e)}
+    // el Volcán: el más duro de la isla, por las dos caras
+    R.volcan=climb(cru,ec,PK,{L:10400,gain:880-ec,pf:on(.14,7),ac:1.8,half:.5,dir:1,lo:330,hi:4400});
+    R.volcanb=otra(at('norte').p,at('norte').e,PK,R.volcan,{fix:[.75,1,.88],gr:.074,pf:on(.13,8),ac:-1.75,lo:330,hi:4200});
+    R.surA=arc('puerto','fus');R.surB=arc('fus','este');R.levA=arc('este','cala');R.levB=arc('cala','norte');R.ponA=arc('norte','drag');R.ponB=arc('drag','oeste');R.so=arc('oeste','puerto');
+    const fin=k=>{const p=R[k][R[k].length-1];return[p[0],p[1]]};
+    return net={R,vil,cru,lav,top:fin('volcan'),trates:fin('rates'),tbernia:fin('bernia'),ttudons:fin('tudons'),puerto:at('puerto').p,fus:F0.p,este:at('este').p,cala:C0.p,norte:at('norte').p,drag:D0.p,oeste:at('oeste').p}}
   const ST=[
-    {id:'vinas',n:'Vuelta de los Viñedos',d:'Del puerto a la meseta de lavanda y viñas, y vuelta por la costa. Ondulada.',s:['v1','v2','vinas','-sur'],t:'Media montaña',lv:1},
-    {id:'sierra',n:'Sierra de los Pinos',d:'Un puerto corto por el bosque encantado de setas gigantes, el faro de poniente y regreso junto al mar.',s:['v1','sierra','suroeste'],t:'Media montaña',lv:2},
-    {id:'volcan',n:'Subida al Volcán',d:'Desde el Cabo Este por los viñedos hasta el gran puerto de la isla, con herraduras y meta en la cima.',s:['-vinas','volcan'],t:'Final en alto',lv:3},
-    {id:'costa',n:'Vuelta a la Isla',d:'La carretera de la costa entera, para rodar y hacer kilómetros.',s:['sur','levante','poniente','suroeste'],t:'Llana',lv:1},
-    {id:'reina',n:'Etapa Reina',d:'Costa este, el volcán por la cara norte, bajada con herraduras y final en el puerto.',s:['sur','levante','-bajada','-volcan','-v2','-v1'],t:'Alta montaña',lv:3}];
+    {id:'vinas',n:'La Fustera y la Lavanda',d:'La Fustera con sus curvas reales desde la costa. Después, meseta de lavanda y vuelta por Villaverde.',s:['surA','fus','-vin1','-v2','-v1'],k:'fus'},
+    {id:'rates',n:'Coll de Rates',d:'La subida desde Parcent, curva a curva, por el bosque de setas gigantes. Vuelta junto al mar.',s:['v1','rates','ratesb','so'],k:'rates'},
+    {id:'bernia',n:'Alt de Bèrnia',d:'La subida desde Xaló, curva a curva, con su descanso en el medio y cerezos en flor.',s:['surA','surB','levA','bernia','berniab','-vin1','-v2','-v1'],k:'bernia'},
+    {id:'tudons',n:'Port de Tudons',d:'La subida desde Sella, curva a curva, hasta la montaña del dragón.',s:['-so','-ponB','tudons','tudonsb','-v2','-v1'],k:'tudons'},
+    {id:'volcan',n:'Subida al Volcán',d:'Desde el Cabo Este por la lavanda hasta el puerto más duro de la isla. Meta en la cima.',s:['-vin2','-vin1','volcan'],k:'volcan'},
+    {id:'cara',n:'La otra cara',d:'Rates y Tudons por la otra vertiente: un puerto de 7 km y otro de 9 km, y bajas por las curvas reales.',s:['-so','-ratesb','-rates','v2','-tudonsb','-tudons','ponB','so'],t:'Puertos de 7 y 9 km'},
+    {id:'costa',n:'Vuelta a la Isla',d:'La carretera de la costa entera, para rodar y hacer kilómetros.',s:['surA','surB','levA','levB','ponA','ponB','so'],t:'Llana'},
+    {id:'reina',n:'Etapa Reina',d:'Costa este, el Volcán por la cara norte y bajada con herraduras hasta el puerto.',s:['surA','surB','levA','levB','-volcanb','-volcan','-v2','-v1'],t:'Alta montaña'},
+    {id:'fondo',n:'Gran Fondo de los Cuatro Puertos',d:'La Fustera, Bèrnia, Rates y Tudons en una sola etapa.',s:['surA','fus','vin2','levA','bernia','berniab','-vin1','-v2','rates','ratesb','-ponB','tudons','tudonsb','-v2','-v1'],t:'La más larga'}];
+  const kmR=k=>{const a=build().R[k];let L=0;for(let i=1;i<a.length;i++)L+=Math.hypot(a[i][0]-a[i-1][0],a[i][1]-a[i-1][1]);const g=a[a.length-1][2]-a[0][2];return`Puerto de ${(L/1000).toFixed(1).replace('.',',')} km al ${(g/L*100).toFixed(1).replace('.',',')} %`};
   function pts(id){
     const R=build().R;let o=[];
     for(const s of ST.find(x=>x.id===id).s){const a=s[0]==='-'?R[s.slice(1)].slice().reverse():R[s].slice();
@@ -646,7 +695,7 @@ const VW=(()=>{
       o.push(...a)}
     return o}
   const ll=(x,z)=>({lat:LAT0-z/KZ,lon:LON0+x/KX}),xz=(la,lo)=>[(lo-LON0)*KX,-(la-LAT0)*KZ];
-  return{fb,H,ST,build,pts,ll,xz,q,PK,
+  return{fb,kmR,H,ST,build,pts,ll,xz,q,PK,
     route:id=>pts(id).map(p=>({...ll(p[0],p[1]),ele:p[2]})),
     dem:(la,lo)=>{const [x,z]=xz(la,lo);return H(x,z)}};
 })();
@@ -896,7 +945,7 @@ function buildOSMWorld(r){
 const ROAM={on:false,ways:new Map(),nodes:new Map(),els:[],centers:[],path:[],pd:[],front:null,jx:[],base:0,busy:false,lat0:0,kx:0};
 const RW_OK=/^(trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|track|cycleway|road|primary_link|secondary_link|tertiary_link)$/;
 const RW_RANK={trunk:6,primary:6,secondary:5,tertiary:4,unclassified:3,residential:3,living_street:2,road:3,service:1,track:1,cycleway:2};
-const rxy=(la,lo)=>[(lo-ROAM.lon0)*ROAM.kx,-(la-ROAM.lat0)*110540];
+const rxy=(la,lo)=>[(lo-ROAM.lon0)*ROAM.kx,-(la-ROAM.lat0)*R*D2R];
 // ---- descarga de carreteras para la rodada libre, con caché en el dispositivo ----
 const RQ_MAIN=(around)=>`(way(${around})[highway~"^(primary|secondary|tertiary)$"];way(${around})[highway=trunk][motorroad!=yes][bicycle!=no];);`;
 const RQ_ST=(bb)=>`(way(${bb})[highway~"^(residential|living_street)$"];way(${bb})[highway=unclassified][ref];);`;
@@ -977,10 +1026,10 @@ function rbExits(W,i0,dir,h,entry){
   return res;
 }
 // ¿esa salida acaba en un callejón sin salida? (se mira hasta el siguiente cruce)
-function roamDead(o){if(o.ring)return false;{const X=ROAM.ways.get(o.w),nx=X.n[o.i+o.dir];if(ROAM.dead&&nx!=null&&ROAM.dead.has(nx))return true}const W=ROAM.ways.get(o.w);let k=o.i,guard=0;
+function roamDead(o){if(o.ring||o.back)return false;{const X=ROAM.ways.get(o.w),nx=X.n[o.i+o.dir];if(ROAM.dead&&nx!=null&&ROAM.dead.has(nx))return true}const W=ROAM.ways.get(o.w);let k=o.i,guard=0;
   while(guard++<2000){k+=o.dir;if(k<0||k>=W.n.length)return true;const nd=ROAM.nodes.get(W.n[k]);if(nd.w.length>1)return false}return false}
 function roamApply(o){if(o.ring)o.ring.forEach(id=>roamPush(id));return{w:o.w,i:o.i,dir:o.dir}}
-function roamLabel(o){const a=o.ang*180/Math.PI;if(o.ring)return[Math.abs(a)<30?'↑':a>0?'↱':'↰',`Rotonda · ${o.ord}ª salida`];return Math.abs(a)<30?['↑','Recto']:a>0?(a>120?['↪','Muy a la dcha.']:['↱','Derecha']):(a<-120?['↩','Muy a la izda.']:['↰','Izquierda'])}
+function roamLabel(o){if(o.back)return['↩','Dar la vuelta'];const a=o.ang*180/Math.PI;if(o.ring)return[Math.abs(a)<30?'↑':a>0?'↱':'↰',`Rotonda · ${o.ord}ª salida`];return Math.abs(a)<30?['↑','Recto']:a>0?(a>120?['↪','Muy a la dcha.']:['↱','Derecha']):(a<-120?['↩','Muy a la izda.']:['↰','Izquierda'])}
 function roamPush(nid){const nd=ROAM.nodes.get(nid),L=ROAM.path.length;if(L){const p=ROAM.path[L-1];if(p.id===nid)return;const [x1,z1]=rxy(p.lat,p.lon),[x2,z2]=rxy(nd.lat,nd.lon);ROAM.pd.push(ROAM.pd[L-1]+Math.hypot(x2-x1,z2-z1))}else ROAM.pd.push(0);ROAM.path.push({id:nid,lat:nd.lat,lon:nd.lon})}
 // alarga el camino hasta "upto" metros: sigue la calle y en cada cruce coge lo que hayas elegido (o lo más recto)
 function roamExtend(upto){
@@ -1037,7 +1086,7 @@ async function demEnsure(pts,z=12){
 }
 async function roamPts(d0){
   let i0=0;while(i0<ROAM.pd.length-1&&ROAM.pd[i0+1]<=d0)i0++;
-  const P=ROAM.path.slice(i0);const dem=await demEnsure(P);P.forEach(p=>p.ele=dem(p.lat,p.lon));
+  const P=ROAM.path.slice(i0);if(ROAM.vw)P.forEach(p=>p.ele=ROAM.nodes.get(p.id).ele);else{const dem=await demEnsure(P);P.forEach(p=>p.ele=dem(p.lat,p.lon))}
   return{pts:P.map(p=>({lat:p.lat,lon:p.lon,ele:p.ele})),d0:ROAM.pd[i0]};
 }
 async function roamStart(la,lo){
@@ -1047,7 +1096,7 @@ async function roamStart(la,lo){
   else if(route&&!ROAM.on){lat=route.lat[0];lon=route.lon[0]}
   else{toast('Buscando dónde estás…');try{const p=await new Promise((ok,ko)=>navigator.geolocation.getCurrentPosition(ok,ko,{timeout:10000}));lat=p.coords.latitude;lon=p.coords.longitude}catch(e){loadErr('Para la rodada libre abre antes una ruta (se empieza en su salida) o deja que el navegador sepa tu ubicación.');return}}
   {const h=lsGet('r3d_roamHome');if(!h||kmBetween(h,[lat,lon])>45)lsSet('r3d_roamHome',[lat,lon])}
-  Object.assign(ROAM,{goal:null,on:false,ways:new Map(),nodes:new Map(),els:[],centers:[],path:[],pd:[],front:null,jx:[],base:0,busy:true,lat0:lat,lon0:lon,kx:Math.cos(lat*D2R)*111320});
+  Object.assign(ROAM,{goal:null,on:false,ways:new Map(),nodes:new Map(),els:[],centers:[],path:[],pd:[],front:null,jx:[],base:0,busy:true,lat0:lat,lon0:lon,kx:Math.cos(lat*D2R)*R*D2R,vw:false});
   toast('Descargando las carreteras y calles de alrededor (OpenStreetMap)… puede tardar un minuto.',8000);
   if(!await roamFetch(lat,lon,n=>toast(`OpenStreetMap está saturado; reintento ${n} de 3…`,6000))||!ROAM.ways.size){ROAM.busy=false;loadErr('No se pudieron descargar las carreteras de la zona. Prueba otra vez en un rato.');return}
   // nodo más cercano de una carretera normal
@@ -1058,13 +1107,13 @@ async function roamStart(la,lo){
   const {pts}=await roamPts(0);ROAM.on=true;ROAM.base=0;ROAM.busy=false;
   loadRoute({name:'Rodada libre',pts,demo:1,roam:1,after:()=>{roamSide();toast('Rodada libre: al acercarte a un cruce eliges por dónde seguir (botones de arriba, ◀ ▶ o el Click). Si no eliges, sigues recto.',9000)}});
 }
-function roamSide(){if(!route||!ROAM.on)return;const X=(la,lo)=>[(lo-route.lon0)*route.kx,-(la-route.lat0)*route.kz];route.side=sideRoads(route,ROAM.els,X);if(!MODE2D&&world)buildSide(route)}
+function roamSide(){if(!route||!ROAM.on||ROAM.vw)return;const X=(la,lo)=>[(lo-route.lon0)*route.kx,-(la-route.lat0)*route.kz];route.side=sideRoads(route,ROAM.els,X);if(!MODE2D&&world)buildSide(route)}
 // el tramo se rehace con lo elegido; el mundo nuevo se monta sin parar la salida
 async function roamRebuild(){
   if(ROAM.busy)return;ROAM.busy=true;
   try{
     const pos=roamPos(),{pts,d0}=await roamPts(Math.max(0,pos-400));
-    const r=buildRoute(pts,'Rodada libre');r.demo=true;
+    const r=buildRoute(pts,ROAM.vw?'Isla mágica':'Rodada libre');r.demo=true;if(ROAM.vw)VW.dress(r);
     if(MODE2D)prep2D(r);else await buildWorld(r);
     const now=roamPos(),oldBase=ROAM.base;route=r;ROAM.base=d0;S.dist=Math.max(0,now-d0);
     for(const b of bots){b.d+=oldBase-d0;if(b.d<0||b.d>r.total-5){b.done=true;b.m.g.visible=false}}
@@ -1077,9 +1126,9 @@ let roamShown=null;
 function roamTick(){
   if(!ROAM.on||!route)return;const pos=roamPos();
   // descargar más carreteras al alejarse
-  if(ROAM.need&&!ROAM.fetching){const [la,lo]=ROAM.need;ROAM.need=null;ROAM.fetching=true;roamFetch(la,lo).then(()=>{ROAM.fetching=false})}
-  const fr=ROAM.path[ROAM.path.length-1];if(fr&&!ROAM.fetching&&ROAM.centers.every(c=>{const [x1,z1]=rxy(c[0],c[1]),[x2,z2]=rxy(fr.lat,fr.lon);return Math.hypot(x2-x1,z2-z1)>3000})){ROAM.fetching=true;roamFetch(fr.lat,fr.lon).then(()=>{ROAM.fetching=false;if(!ROAM.front){ROAM.front=null}})}
-  if(ROAM.pd[ROAM.pd.length-1]<pos+5000&&ROAM.front)roamExtend(pos+6000);
+  if(!ROAM.vw&&ROAM.need&&!ROAM.fetching){const [la,lo]=ROAM.need;ROAM.need=null;ROAM.fetching=true;roamFetch(la,lo).then(()=>{ROAM.fetching=false})}
+  const fr=ROAM.path[ROAM.path.length-1];if(fr&&!ROAM.vw&&!ROAM.fetching&&ROAM.centers.every(c=>{const [x1,z1]=rxy(c[0],c[1]),[x2,z2]=rxy(fr.lat,fr.lon);return Math.hypot(x2-x1,z2-z1)>3000})){ROAM.fetching=true;roamFetch(fr.lat,fr.lon).then(()=>{ROAM.fetching=false;if(!ROAM.front){ROAM.front=null}})}
+  if(ROAM.pd[ROAM.pd.length-1]<pos+ROAM_W()-1000&&ROAM.front)roamExtend(pos+ROAM_W());
   if(!ROAM.busy&&route.total-S.dist<1800&&ROAM.pd[ROAM.pd.length-1]>roamPos()+route.total-S.dist+300)roamRebuild();
   // siguiente cruce con varias salidas
   const j=ROAM.jx.find(j=>j.opts.length>1&&j.d>pos+15&&j.d<pos+450);
@@ -1092,16 +1141,89 @@ function roamDraw(j){
   $('#jxB').querySelectorAll('button').forEach(b=>b.onclick=()=>roamPick(j,+b.dataset.q));
 }
 function roamPick(j,q){
+  if(j.stage){if(q===j.pick)return;if(j.d-S.dist<60){toast('Demasiado cerca del cruce para cambiar.');return}vwLeave(j,q);return}
   if(q===j.pick)return;const pos=roamPos();if(j.d-pos<60){toast('Demasiado cerca del cruce para cambiar.');return}
   j.pick=q;j.auto=false;
   // recortar el camino en ese cruce y seguir por la salida elegida
   let k=ROAM.pd.findIndex(d=>Math.abs(d-j.d)<.5);if(k<0)return;
   ROAM.path.length=k+1;ROAM.pd.length=k+1;ROAM.jx=ROAM.jx.filter(x=>x.d<=j.d+.5);
-  const o=j.opts[q];if(o.hd)ROAM.goal=o.hd;ROAM.front=roamApply(o);roamExtend(pos+6000);roamDraw(j);
+  const o=j.opts[q];if(o.hd)ROAM.goal=o.hd;ROAM.front=roamApply(o);roamExtend(pos+ROAM_W());roamDraw(j);
   const [,tx]=roamLabel(o);toast(`En el cruce: ${tx.toLowerCase()}${o.name?' por '+o.name:''}`,2500);
   ROAM.busy?setTimeout(roamRebuild,1500):roamRebuild();
 }
-function roamKey(s2){const j=roamShown;if(!j||!ROAM.on)return false;const ord=j.opts.map((o,q)=>({o,q})).sort((a,b)=>a.o.ang-b.o.ang);let p=ord.findIndex(x=>x.q===j.pick);p=Math.max(0,Math.min(ord.length-1,p+s2));roamPick(j,ord[p].q);return true}
+function roamKey(s2){const j=roamShown;if(!j||!(ROAM.on||j.stage))return false;const ord=j.opts.map((o,q)=>({o,q})).sort((a,b)=>a.o.ang-b.o.ang);let p=ord.findIndex(x=>x.q===j.pick);p=Math.max(0,Math.min(ord.length-1,p+s2));roamPick(j,ord[p].q);return true}
+/* ---------- cruces de la isla: en cualquier etapa eliges por dónde seguir, y también se puede explorar sin etapa ---------- */
+VW.NOM={surA:'Costa Sur',surB:'Costa Sur',levA:'Costa de Levante',levB:'Costa Norte',ponA:'Costa Norte',ponB:'Costa de Poniente',so:'Costa Suroeste',v1:'Carretera de Villaverde',v2:'Valle de Villaverde',fus:'La Fustera',vin1:'Camino de la Lavanda',vin2:'Camino del Cabo',rates:'Coll de Rates',ratesb:'Coll de Rates (cara oeste)',bernia:'Alt de Bèrnia',berniab:'Bèrnia (cara sur)',tudons:'Port de Tudons',tudonsb:'Tudons (cara sur)',volcan:'Puerto del Volcán',volcanb:'Volcán (cara norte)'};
+VW.ENDS={v1:['puerto','vil'],v2:['vil','cru'],fus:['fus','lav'],vin1:['cru','lav'],vin2:['lav','este'],rates:['vil','trates'],ratesb:['trates','oeste'],bernia:['cala','tbernia'],berniab:['tbernia','lav'],tudons:['drag','ttudons'],tudonsb:['ttudons','cru'],volcan:['cru','top'],volcanb:['top','norte'],surA:['puerto','fus'],surB:['fus','este'],levA:['este','cala'],levB:['cala','norte'],ponA:['norte','drag'],ponB:['drag','oeste'],so:['oeste','puerto']};
+// puertos cronometrados: cada uno empieza y acaba donde toca, vayas por la etapa que vayas
+VW.climbs=function(r){
+  const B=VW.build(),out=[],X=p=>{const l=VW.ll(p[0],p[1]);return[(l.lon-r.lon0)*r.kx,-(l.lat-r.lat0)*r.kz]};
+  for(const [k,rev] of[['fus'],['rates'],['bernia'],['tudons'],['volcan'],['ratesb',1],['berniab',1],['tudonsb',1],['volcanb',1]]){
+    const P=B.R[k],A=X(rev?P[P.length-1]:P[0]),Z=X(rev?P[0]:P[P.length-1]),M=X(P[P.length>>1]);let L=0;for(let i=1;i<P.length;i++)L+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);
+    const D=(i,q)=>Math.hypot(r.x[i]-q[0],r.z[i]-q[1]);let i0=-1,b=1e9,mid=false;
+    for(let i=0;i<r.n;i++){const a=D(i,A);if(a<45&&(i0<0||mid||a<b)){i0=i;b=a;mid=false}else if(i0>=0&&D(i,M)<25)mid=true;
+      if(i0>=0&&mid&&D(i,Z)<45){let j=i;while(j+1<r.n&&D(j+1,Z)<D(j,Z))j++;const run=(j-i0)*r.step;if(Math.abs(run-L)<L*.04){let lo=i0;if(rev){let m=1e9;for(let q=i0;q<=j;q++){const v=r.e[q]-.025*q*r.step;if(v<=m){m=v;lo=q}}}
+          const len=(j-lo)*r.step,gain=r.e[j]-r.e[lo];let mg=0;for(let q=lo;q<=j;q++)mg=Math.max(mg,r.g[q]);const sc=gain*100;
+          if(gain>40)out.push({d0:lo*r.step,d1:j*r.step,len,gain,avg:gain/len,max:mg,e0:r.e[lo],e1:r.e[j],cat:sc>=80000?'HC':sc>=64000?'Cat. 1':sc>=32000?'Cat. 2':sc>=16000?'Cat. 3':'Cat. 4',name:VW.NOM[k]})}
+        i0=-1;mid=false;b=1e9;i=j}}}
+  return out.sort((a,b)=>a.d0-b.d0);
+};
+VW.graph=function(){
+  const R=VW.build().R,c=VW.ll(0,0),ways=new Map(),nodes=new Map(),els=[];
+  for(const k in VW.ENDS){const a=R[k],L=a.length-1,ids=a.map((p,i)=>i===0?VW.ENDS[k][0]:i===L?VW.ENDS[k][1]:k+i);
+    a.forEach((p,i)=>{let nd=nodes.get(ids[i]);if(!nd)nodes.set(ids[i],nd={...VW.ll(p[0],p[1]),ele:p[2],w:[]});nd.w.push(k)});
+    ways.set(k,{id:k,n:ids,hw:'secondary',ow:0,rb:false,name:VW.NOM[k]});els.push({type:'way',id:k,nodes:ids,geometry:a.map(p=>VW.ll(p[0],p[1])),tags:{highway:'secondary',name:VW.NOM[k]}})}
+  Object.assign(ROAM,{vw:true,goal:null,need:null,on:false,ways,nodes,els,centers:[[c.lat,c.lon]],path:[],pd:[],front:null,jx:[],base:0,busy:false,dead:new Set(),lat0:c.lat,lon0:c.lon,kx:Math.cos(c.lat*D2R)*R0M});
+};
+const R0M=R*D2R;
+// nodo de una carretera a unos metros de uno de sus extremos
+// separación entre nodos de una carretera (5 o 10 m)
+function vwSep(W){const a=ROAM.nodes.get(W.n[4]),b=ROAM.nodes.get(W.n[24]),[x1,z1]=rxy(a.lat,a.lon),[x2,z2]=rxy(b.lat,b.lon);return Math.hypot(x2-x1,z2-z1)/20>7?10:5}
+function vwNear(way,nid,m){const W=ROAM.ways.get(way),k=Math.min(W.n.length-1,Math.round(m/vwSep(W)));return ROAM.nodes.get(W.n[0]===nid?W.n[k]:W.n[W.n.length-1-k])}
+function vwJunctions(r){
+  if(r._vj)return r._vj;const out=[],X=nd=>[(nd.lon-r.lon0)*r.kx,-(nd.lat-r.lat0)*r.kz],loop=isLoop(r);
+  for(const nid of['puerto','vil','cru','lav','fus','este','cala','norte','drag','oeste','top','trates','tbernia','ttudons']){const [x,z]=X(ROAM.nodes.get(nid)),ws=[...new Set(ROAM.nodes.get(nid).w)];
+    for(let i=0,best=-1,bd=1e9;i<=r.n;i++){const d=i<r.n?Math.hypot(r.x[i]-x,r.z[i]-z):1e9;if(d<45){if(d<bd){bd=d;best=i}}else if(best>=0){
+      const D=best*r.step;best>0&&add(nid,D,ws,x,z);best=-1;bd=1e9}}}
+  function add(nid,D,ws){
+    const fin=D>r.total-60;if(D<150)return;if(fin&&set.loop===false)return;
+    const pick=(p,dd)=>{let b=null,m=70;for(const w of ws){const [a,c]=X(vwNear(w,nid,dd)),q=Math.hypot(a-p.x,c-p.z);if(q<m){m=q;b=w}}return b};
+    const inn=pick(at(r,D-90),90);if(!inn)return;const W=ROAM.ways.get(inn),fromDir=W.n[W.n.length-1]===nid?1:-1,L=W.n.length,h=rHead(W.n[fromDir>0?L-4:3],nid);
+    const opts=roamOpts(nid,h,inn,fromDir),nx=fin?(loop?pick(at(r,90),90):null):pick(at(r,D+90),90);
+    let pk=opts.findIndex(o=>o.w===nx);if(pk<0){if(fin){opts.push({back:true,ang:Math.PI,name:'por el mismo camino',rank:0});pk=opts.length-1}else return}
+    if(opts.length<2)return;out.push({nid,d:D,opts,pick:pk,plan:pk,inn,fromDir,stage:true})}
+  return r._vj=out.sort((a,b)=>a.d-b.d);
+}
+function vwTick(){
+  if(ROAM.on||!route||!route.vw||!ROAM.vw)return;
+  const j=S.run?vwJunctions(route).find(j=>j.d>S.dist+15&&j.d<S.dist+450):null;
+  if(j!==roamShown){roamShown=j||null;$('#jx').classList.toggle('hide',!j);if(j)roamDraw(j)}
+  if(j)$('#jxT').textContent=`Cruce en ${fmt(Math.max(0,j.d-S.dist))} m · ${j.opts[j.plan].back?'¿sigues o das la vuelta?':'la etapa sigue por '+j.opts[j.plan].name}`;
+}
+// te sales de la etapa: desde el cruce sigues explorando la isla por donde has elegido
+function vwLeave(j,q){
+  const o=j.opts[q],W=ROAM.ways.get(j.inn),L=W.n.length,dir=j.fromDir,left=j.d-S.dist;
+  Object.assign(ROAM,{path:[],pd:[],jx:[],goal:o.hd||null});
+  const m=Math.min(L-1,Math.round(1300/vwSep(W))),ks=[];for(let i=m;i>=0;i--)ks.push(dir>0?L-1-i:i);ks.forEach(k=>roamPush(W.n[k]));
+  const dJ=ROAM.pd[ROAM.pd.length-1];ROAM.base=dJ-left-S.dist;ROAM.jx=[{nid:j.nid,d:dJ,opts:j.opts,pick:q,auto:false}];ROAM.front=roamApply(o);ROAM.on=true;roamShown=null;
+  roamExtend(roamPos()+ROAM_W());toast(`Te sales de la etapa por ${o.name}. En cada cruce puedes volver a elegir.`,6000);roamRebuild();
+}
+const ROAM_W=()=>ROAM.vw?16000:6000;
+// media vuelta explorando la isla
+function vwTurn(){
+  if(ROAM.busy){toast('Un momento, se está preparando el camino…');return}
+  const pos=roamPos();let i=0;while(i<ROAM.pd.length-2&&ROAM.pd[i+1]<=pos)i++;
+  const a=ROAM.path[i].id,b=ROAM.path[i+1].id,rest=ROAM.pd[i+1]-pos,ah=ROAM.path.slice(i+1,i+90).map(p=>p.id).reverse(),h=rHead(b,a);
+  let w=null,k=0,dr=0;for(const id of ROAM.nodes.get(a).w){const W=ROAM.ways.get(id);W.n.forEach((n,q)=>{if(n===a)for(const d of[1,-1])if(W.n[q+d]===b){w=id;k=q;dr=-d}})}
+  if(!w)return;Object.assign(ROAM,{path:[],pd:[],jx:[],goal:h});ah.forEach(roamPush);const pB=ROAM.pd[ROAM.pd.length-1];roamPush(a);
+  const W=ROAM.ways.get(w);if(k+dr<0||k+dr>=W.n.length){const op=roamOpts(a,h,w,dr).sort((x,y)=>Math.abs(x.ang)-Math.abs(y.ang));ROAM.front=roamApply(op[0])}else ROAM.front={w,i:k,dir:dr};
+  ROAM.base=pB+rest-S.dist;roamShown=null;$('#jx').classList.add('hide');roamExtend(roamPos()+ROAM_W());toast('Das la vuelta y sigues en sentido contrario.',4000);roamRebuild();
+}
+async function vwExplore(){
+  VW.graph();roamPush('puerto');ROAM.front={w:'so',i:ROAM.ways.get('so').n.length-1,dir:-1};ROAM.goal=null;roamExtend(ROAM_W());
+  const {pts}=await roamPts(0);ROAM.on=true;
+  loadRoute({name:'Isla mágica',pts,demo:1,roam:1,after:()=>toast('Exploras la isla sin etapa: al acercarte a un cruce eliges dirección (botones de arriba, ◀ ▶ o el Click), y con ↩ das la vuelta.',9000)});
+}
 function surfLater(r,obj,round=0){
   fetchSurf(r).catch(e=>{console.warn(e);return null}).then(res=>{
     if(route!==r)return;
@@ -1323,12 +1445,12 @@ async function fetchDEM(r,ox,oz,W,H,cell){
       const a=smp(ix,iy),b=smp(ix+1,iy),c=smp(ix,iy+1),d=smp(ix+1,iy+1);return(a*(1-u)+b*u)*(1-v)+(c*(1-u)+d*u)*v};
   }catch(e){console.warn('DEM',e);return null}
 }
-const MGC={costa:[0x5fcf8f,0x9be07a],bosque:[0x2fa58c,0x5a86d8],lavanda:[0x7fce8a,0xb99bea],cerezos:[0x86d79a,0xf3b6d6],volcan:[0x58b58c,0x8f7ac8]};for(const k in MGC)MGC[k]=MGC[k].map(c=>new THREE.Color(c));MGC.roca=new THREE.Color(0x9c86b4);
+const MGC={costa:[0x5fcf8f,0x9be07a],bosque:[0x2fa58c,0x5a86d8],lavanda:[0x7fce8a,0xb99bea],cerezos:[0x86d79a,0xf3b6d6],volcan:[0x58b58c,0x8f7ac8],dragon:[0xf0a35e,0xd9705e]};for(const k in MGC)MGC[k]=MGC[k].map(c=>new THREE.Color(c));MGC.roca=new THREE.Color(0x9c86b4);
 async function buildTerrain(r,grp){const TMS=[];
   let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;
   for(let i=0;i<r.n;i++){x0=Math.min(x0,r.x[i]);x1=Math.max(x1,r.x[i]);z0=Math.min(z0,r.z[i]);z1=Math.max(z1,r.z[i])}
   // margen de 6,5 km alrededor de la ruta para ver las montañas de verdad, con más detalle que antes
-  if(r.vw){x0=Math.min(x0,r.vwo[0]-10600);x1=Math.max(x1,r.vwo[0]+10600);z0=Math.min(z0,r.vwo[1]-8600);z1=Math.max(z1,r.vwo[1]+8600)}
+  if(r.vw){x0=Math.min(x0,r.vwo[0]-13000);x1=Math.max(x1,r.vwo[0]+13000);z0=Math.min(z0,r.vwo[1]-10800);z1=Math.max(z1,r.vwo[1]+10800)}
   const M=r.vw?200:6500,span=Math.max(x1-x0,z1-z0)+2*M;
   const cell=Math.min(95,Math.max(20,span/500));
   const W=Math.ceil((x1-x0+2*M)/cell)+1,H=Math.ceil((z1-z0+2*M)/cell)+1,ox=x0-M,oz=z0-M,N=W*H;
@@ -1441,11 +1563,11 @@ function treeGeos(){
   return TREEG={pine,broad,round,cyp,bush,tuft};
 }
 function buildTrees(r,T,grp){
-  const G=r.vw?{...treeGeos(),...magicGeos()}:treeGeos(),rand=rng(42),list={pine:[],broad:[],round:[],cyp:[],bush:[],tuft:[],...(r.vw?{sak:[],lil:[],tur:[],oro:[],pin:[]}:{})},hi=(r.minE+r.maxE)/2;
+  const G=r.vw?{...treeGeos(),...magicGeos()}:treeGeos(),rand=rng(42),list={pine:[],broad:[],round:[],cyp:[],bush:[],tuft:[],...(r.vw?{sak:[],lil:[],tur:[],oro:[],pin:[],roj:[]}:{})},hi=(r.minE+r.maxE)/2;
   const RD=routeDistFn(r),ok=(x,z,minD)=>T.d(x,z)>=minD-6&&RD(x,z,minD+4)>=minD;
   const put=(kind,d,x,z,sc)=>{if(kind!=='tuft'&&!ok(x,z,kind==='bush'?4.4+1.1*sc:4.6+(kind==='cyp'?1:2.3)*sc))return;const y=T.h(x,z);if(y>2150&&kind!=='tuft')return;if(r.vw&&kind!=='bush'&&y>430+rand()*230)return;if(r.vw&&(y>700||y<1.6))return;list[kind].push([x,y,z,sc,rand(),d])};
-  const pickKind=(x,z,y)=>{if(r.vw){const u=rand(),q={costa:['tur','oro','sak','round'],bosque:['lil','pin','tur','pin'],lavanda:['cyp','lil','sak','oro'],cerezos:['sak','sak','sak','tur'],volcan:['pin','lil','pin','sak']}[VW.zona(x-r.vwo[0],z-r.vwo[1])];return q[u<.4?0:u<.7?1:u<.9?2:3]}const n=fbm(x/900+40,z/900+7),alt=sstep((y-700)/700);const pPine=.25+alt*.6+(n-.5)*.5;const u=rand();return u<.06?'cyp':u<pPine?'pine':(u<pPine+(1-pPine)*.55?'broad':'round')};
-  const dens=Math.min(1,300000/Math.max(1,r.total));   // limita el total en rutas muy largas
+  const pickKind=(x,z,y)=>{if(r.vw){const u=rand(),q={costa:['tur','oro','sak','round'],bosque:['lil','pin','tur','pin'],lavanda:['cyp','lil','sak','oro'],cerezos:['sak','sak','sak','tur'],volcan:['pin','lil','pin','sak'],dragon:['oro','roj','oro','roj']}[VW.zona(x-r.vwo[0],z-r.vwo[1])];return q[u<.4?0:u<.7?1:u<.9?2:3]}const n=fbm(x/900+40,z/900+7),alt=sstep((y-700)/700);const pPine=.25+alt*.6+(n-.5)*.5;const u=rand();return u<.06?'cyp':u<pPine?'pine':(u<pPine+(1-pPine)*.55?'broad':'round')};
+  const dens=Math.min(r.vw?.8:1,300000/Math.max(1,r.total));   // limita el total en rutas muy largas
   const side=(p,s,off,along)=>[p.x+(-p.hz)*off*s+p.hx*along,p.z+p.hx*off*s+p.hz*along];
   for(let d=10;d<r.total;d+=6){
     const p=at(r,d);
@@ -1594,6 +1716,7 @@ async function buildWorld(r){
   const ws=3+terrain.cell*.08,sd=2.2+terrain.cell*.035,skm=new THREE.MeshLambertMaterial({color:r.vw?0x74d692:0x76a046,map:getGrassTex(),side:THREE.DoubleSide});
   const flat=g=>{const n=g.attributes.normal,u=g.attributes.uv;for(let i=0;i<n.count;i++){n.setXYZ(i,0,1,0);u.setX(i,u.getX(i)*ws/7)}return g};
   const sl=new THREE.Mesh(flat(ribbon(r,-3.6-ws,-3.6,-sd,.1,7)),skm),sr=new THREE.Mesh(flat(ribbon(r,3.6,3.6+ws,.1,-sd,7)),skm);sl.receiveShadow=sr.receiveShadow=true;grp.add(sl,sr);
+  if(r.vw)buildMuros(r,terrain,grp,3.6+ws,sd);
   if(r.vw)for(const [a,b] of[[-3.78,-3.6],[3.6,3.78]])grp.add(new THREE.Mesh(ribbon(r,a,b,.13,.13,10),new THREE.MeshBasicMaterial({color:0x9ff6ff,side:THREE.DoubleSide})));
   buildTrees(r,terrain,grp);buildRails(r,terrain,grp);if(r.towns&&r.towns.length)setTimeout(()=>{if(route===r)buildTown(r)},0);if(r.side)setTimeout(()=>{if(route===r)buildSide(r)},0);if(r.osmw)setTimeout(()=>{if(route===r)buildOSMWorld(r)},0);
   buildProps(r,terrain,grp);
@@ -1853,14 +1976,14 @@ function lapDone(){
 }
 function reverseRoute(r){
   const n=r.n,rv=a=>{const o=new a.constructor(n);for(let i=0;i<n;i++)o[i]=a[n-1-i];return o};
-  const r2=Object.assign({},r,{x:rv(r.x),z:rv(r.z),e:rv(r.e),lat:rv(r.lat),lon:rv(r.lon),fwd:null,_rev:null,_archG:null,hxA:null,hzA:null});
+  const r2=Object.assign({},r,{x:rv(r.x),z:rv(r.z),e:rv(r.e),lat:rv(r.lat),lon:rv(r.lon),fwd:null,_rev:null,_vj:null,_archG:null,hxA:null,hzA:null});
   r2.g=rv(r.g).map(v=>-v);let up=0,gm=0;for(let i=1;i<n;i++){if(r2.e[i]>r2.e[i-1])up+=r2.e[i]-r2.e[i-1];gm=Math.max(gm,r2.g[i])}r2.up=up;r2.gmax=gm;
   if(r.surf)r2.surf=rv(r.surf);
-  r2.climbs=detectClimbs(r2);r2.towns=null;r2.urb=null;if(r.places)townsCompute(r2);
+  r2.climbs=r.vw?VW.climbs(r2):detectClimbs(r2);r2.towns=null;r2.urb=null;if(r.places)townsCompute(r2);
   return r2;
 }
 function uTurn(silent){
-  if(!route)return;if(ROAM.on){toast('En la rodada libre das la vuelta eligiendo en un cruce.');return}
+  if(!route)return;if(ROAM.on){if(ROAM.vw)vwTurn();else toast('En la rodada libre das la vuelta eligiendo en un cruce.');return}
   const old=route,T=old.total;
   let nr;if(old.fwd)nr=old.fwd;else{if(!old._rev){old._rev=reverseRoute(old);old._rev.fwd=old}nr=old._rev}
   route=nr;S.dist=Math.max(0,Math.min(T,T-S.dist));
@@ -1961,6 +2084,7 @@ function physics(dt,now){
   }
   oncTick(dt);trTick(dt);
   if(now-S.lastRec>=1000){S.lastRec=now;lmPush(Math.round(P));const q=at(route,S.dist);S.rec.push({t:Date.now(),lat:q.lat,lon:q.lon,e:q.e,d:S.odo,p:Math.round(P),c:Math.round(cadence(now)),h:now-S.tH<5000?S.hIn:0,v:S.v})}
+  vwTick();
   if(ROAM.on){roamTick();if(S.dist>route.total-25)S.dist=route.total-25}
   else if(S.dist>=route.total-.01){if(set.loop!==false)lapDone();else finish(true)}
 }
@@ -2003,7 +2127,7 @@ function updateScene(dt){
   windTick();
   const rough=SURF[surfAt(S.dist)].rough;if(rough>0&&S.v>1&&S.run){const a=rough*Math.min(1,S.v/9)*(set.cam===3?.05:.03),tt=now/1000;cam.position.y+=(Math.sin(tt*41)+Math.sin(tt*67+1.3)*.6)*a+(Math.random()-.5)*a*.5}
   if(sun.castShadow){sun.target.position.copy(me.g.position);sun.position.copy(me.g.position).addScaledVector(SUND,200)}
-  {const k=route&&route.vw?1.7:1;sky.scale.setScalar(k);clouds.scale.setScalar(k)}if(VWX.on)VWX.on(performance.now());
+  {const k=route&&route.vw?1.7:1;sky.scale.setScalar(k);clouds.scale.setScalar(k)}if(VWX.on&&route&&route.vw)VWX.on(performance.now());
   sky.position.copy(cam.position);clouds.position.copy(cam.position);
 }
 
@@ -2019,7 +2143,7 @@ function drawBases(){
   profY=e=>H-pad-(e-lo)/(hi-lo)*(H-2.4*pad);
   for(let i=0;i<W;i++){const p=at(route,route.total*i/W);x.fillStyle=gradeCol(p.g);x.globalAlpha=.85;x.fillRect(i,profY(p.e),1.2,H-profY(p.e))}
   x.globalAlpha=1;
-  for(const c of route.climbs){const a=c.d0/route.total*W,b=c.d1/route.total*W;x.fillStyle='rgba(255,255,255,.10)';x.fillRect(a,0,b-a,H);x.fillStyle='#ffd166';x.font=`700 ${Math.round(H*.13)}px Barlow,sans-serif`;x.fillText(c.name.replace('Subida ','S')+(c.cat?' '+c.cat.replace('Cat. ','C'):''),a+3,H*.4)}
+  for(const c of route.climbs){const a=c.d0/route.total*W,b=c.d1/route.total*W;x.fillStyle='rgba(255,255,255,.10)';x.fillRect(a,0,b-a,H);x.fillStyle='#ffd166';x.font=`700 ${Math.round(H*.13)}px Barlow,sans-serif`;x.fillText((route.vw?c.name.replace(/ \(.*/,''):c.name.replace('Subida ','S'))+(c.cat?' '+c.cat.replace('Cat. ','C'):''),a+3,H*.4)}
   x.fillStyle='#dfe7e1';x.font=`${Math.round(H*.14)}px Barlow,sans-serif`;
   x.fillText(`${fmt(route.maxE)} m`,8,pad*1.4);x.fillText(`${fmt(route.minE)} m`,8,H-6);
   mapBase=document.createElement('canvas');mapBase.width=map.width;mapBase.height=map.height;
@@ -3162,7 +3286,8 @@ function loadRoute(obj){
   if(!obj.roam){ROAM.on=false;$('#jx').classList.add('hide')}
   try{
     const r=buildRoute(obj.pts,obj.name||'Ruta');
-    if(VW.is(r))VW.dress(r);
+    if(VW.is(r)){VW.dress(r);if(!obj.roam)VW.graph()}else if(!obj.roam)ROAM.vw=false;
+    roamShown=null;$('#jx').classList.add('hide');
     toast(r.vw?'Preparando la isla…':MODE2D?'Preparando la ruta…':'Generando el mundo 3D (descargando el relieve real)…',4000);
     setTimeout(async()=>{
       try{
@@ -3208,37 +3333,45 @@ function finish(complete){
   if(complete&&set.autoUp&&ST.connected)uploadStrava();
 }
 /* paisaje de la isla: cultivos, pueblos y monumentos en las coordenadas de cada etapa */
+VW.kmRed=()=>Object.values(VW.build().R).reduce((a,p)=>a+(p.length>1?p.reduce((s,q,i)=>i?s+Math.hypot(q[0]-p[i-1][0],q[1]-p[i-1][1]):0,0):0),0)/1000;
 VW.is=r=>Math.abs(r.lat0-38.72)<.1&&Math.abs(r.lon0-.62)<.13;
 VW.dress=function(r){
   const B=VW.build(),to=(x,z)=>{const l=VW.ll(x,z);return[Math.round((l.lon-r.lon0)*r.kx*10)/10,Math.round(-(l.lat-r.lat0)*r.kz*10)/10]};r.vw=true;r.vwo=to(0,0);
   const pl=(name,type,p)=>({name,type,...VW.ll(p[0],p[1])});
-  r.places=[pl('Puerto Grande','town',B.puerto),pl('Villaverde','village',B.vil),pl('Cabo Este','village',B.este),pl('Cala Norte','hamlet',B.norte),pl('Poniente','village',B.oeste)];
+  r.climbs=VW.climbs(r);
+  r.places=[pl('Puerto Grande','town',B.puerto),pl('Villaverde','village',B.vil),pl('Cabo Este','village',B.este),pl('Cala Norte','hamlet',B.norte),pl('Poniente','village',B.oeste),pl('La Fustera','village',B.fus),pl('Cala de Levante','hamlet',B.cala),pl('Puerto Dragón','village',B.drag)];
   townsCompute(r);
-  const els=Object.values(B.R).map(a=>({tags:{highway:'secondary'},geometry:a.filter((_,i)=>i%2===0||i===a.length-1).map(p=>VW.ll(p[0],p[1]))}));
-  // si un extremo queda junto a la etapa (el cruce va redondeado), se alarga hasta tocarla
-  {const nf=routeNearFn(r);for(const w of els)for(const k of[0,1]){const G=w.geometry,e=k?G[G.length-1]:G[0],x=(e.lon-r.lon0)*r.kx,z=-(e.lat-r.lat0)*r.kz,[dd,ii]=nf(x,z,40);if(dd<30&&dd>3)G[k?'push':'unshift']({lat:r.lat[ii],lon:r.lon[ii]})}}
+  // ramales: solo los primeros 200 m de cada carretera que sale de un cruce de la etapa (y no los de la propia etapa)
+  const els=[];{const nf=routeNearFn(r),dN=(x,z)=>{const [d,i]=nf(x,z,60);return[d,i]};
+    for(const k in B.R)for(const e of[0,1]){const a=e?B.R[k].slice().reverse():B.R[k],[x0,z0]=to(a[0][0],a[0][1]),[d0,i0]=dN(x0,z0);if(d0>45)continue;
+      const G=[],pts=[];let L=0;for(let i=0;i<a.length&&L<200;i++){if(i)L+=Math.hypot(a[i][0]-a[i-1][0],a[i][1]-a[i-1][1]);pts.push([a[i],L])}
+      const P90=pts.find(q=>q[1]>=90)||pts[pts.length-1],[x9,z9]=to(P90[0][0],P90[0][1]);if(dN(x9,z9)[0]<22)continue;
+      if(d0>3)G.push({lat:r.lat[i0],lon:r.lon[i0]});pts.forEach(([p],i)=>{if(i%2===0)G.push(VW.ll(p[0],p[1]))});els.push({tags:{highway:'secondary'},geometry:G})}}
   r.side=sideRoads(r,els,(la,lo)=>[(lo-r.lon0)*r.kx,-(la-r.lat0)*r.kz]);
   const lu=[],near=routeDistFn(r),cs=Math.cos(.25),sn=Math.sin(.25);
-  for(let i=-44;i<=44;i++)for(let j=-46;j<=46;j++){const u=i*250,v=j*190,cx=u*cs-v*sn,cz=u*sn+v*cs,h=VW.H(cx,cz);if(h<9||h>330)continue;const [rx,rz]=to(cx,cz);if(near(rx,rz,420)>400)continue;
-    const n=((Math.sin(i*12.9898+j*78.233)*43758.5453)%1+1)%1,vin=Math.hypot((cx-4300)/3000,(cz-2700)/2300)<1.05,sier=cx<-3000&&cx>-6600&&Math.abs(cz)<3200;
+  for(let i=-54;i<=54;i++)for(let j=-60;j<=60;j++){const u=i*250,v=j*190,cx=u*cs-v*sn,cz=u*sn+v*cs,h=VW.H(cx,cz);if(h<9||h>330)continue;const [rx,rz]=to(cx,cz);if(near(rx,rz,420)>400)continue;
+    const n=((Math.sin(i*12.9898+j*78.233)*43758.5453)%1+1)%1,vin=Math.hypot((cx-B.lav[0])/3300,(cz-B.lav[1])/2300)<.95,sier=cx<-2700&&cz>-1500&&cz<4200;
     let k=0,c=1;if(vin)k=n<.72?3:n<.85?9:0;else if(sier)k=n<.75?5:0;else if(h<150)k=n<.2?1:n<.32?2:n<.46?9:n<.6?4:0;if(vin&&k===3&&n<.5)c=5;if(k===1&&n<.07)c=3;if(!k)continue;
     const p=[];for(const [a,b] of[[-118,-88],[118,-88],[118,88],[-118,88]])p.push(...to(cx+a*cs-b*sn,cz+a*sn+b*cs));lu.push([k,c,...p])}
   lu.sort((a,b)=>(b[0]===3)-(a[0]===3));
   const m=(k,n,x,z)=>[k,n,...to(x,z)],P=(road,t,off)=>{const a=B.R[road],i=Math.max(1,Math.min(a.length-2,Math.round(a.length*t))),dx=a[i+1][0]-a[i-1][0],dz=a[i+1][1]-a[i-1][1],l=Math.hypot(dx,dz)||1;return[a[i][0]-dz/l*off,a[i][1]+dx/l*off]};
-  r.osmw={b:[],lu,m:[m('light','Faro de Cabo Este',...P('sur',.965,-60)),m('light','Faro de Poniente',...P('suroeste',.03,-60)),m('church','Iglesia de Villaverde',...P('v1',.985,45)),m('church','Iglesia del Puerto',...P('v1',.05,45)),
-    m('castle','Torre del Pirata',...P('sur',.45,-50)),m('castle','Castillo de la Sierra',...P('sierra',.47,60)),m('mill','Molinos de los Viñedos',...P('vinas',.42,55)),m('mill','',...P('vinas',.435,70)),m('mill','',...P('vinas',.45,55)),
-    m('castle','Torre del Norte',...P('poniente',.25,60)),m('ruins','Ruinas del templo',...P('levante',.5,55)),m('cross','Cruz del Volcán',...P('volcan',.5,18)),m('mon','Cima del Volcán',...P('volcan',.995,18)),m('ruins','Ciudad perdida',...P('bajada',.45,50))]};
+  r.osmw={b:[],lu,m:[m('light','Faro de Cabo Este',...P('surB',.965,-60)),m('light','Faro de Poniente',...P('so',.03,-60)),m('light','Faro del Dragón',...P('ponA',.96,60)),m('church','Iglesia de Villaverde',...P('v1',.985,45)),m('church','Iglesia del Puerto',...P('v1',.05,45)),
+    m('castle','Torre del Pirata',...P('surB',.3,-50)),m('castle','Castillo de Rates',...P('rates',.55,60)),m('mill','Molinos de la Lavanda',...P('vin1',.8,55)),m('mill','',...P('vin1',.82,70)),m('mill','',...P('vin1',.84,55)),m('mill','',...P('vin2',.12,60)),
+    m('ruins','Ruinas del templo',...P('levA',.5,55)),m('cross','Cruz del Volcán',...P('volcan',.5,18)),m('ruins','Ciudad perdida',...P('volcanb',.45,50)),m('castle','Atalaya de Bèrnia',...P('bernia',.6,55)),
+    m('mon','Cima del Volcán',...P('volcan',.996,18)),m('mon','Coll de Rates',...P('rates',.996,14)),m('mon','Alt de Bèrnia',...P('bernia',.997,14)),m('mon','Port de Tudons',...P('tudons',.997,14))]};
   return r;
 };
 /* ---------- magia de la isla ---------- */
-VW.zona=(x,z)=>{x+=(VW.fb(x/650+3,z/650)-.5)*1500;z+=(VW.fb(x/650+40,z/650+9)-.5)*1500;const dv=Math.hypot(x-VW.PK[0],z-VW.PK[1]);if(dv<2300)return'volcan';if(x<-2600)return'bosque';if(Math.hypot((x-4300)/3000,(z-2700)/2300)<1.08)return'lavanda';if(z<-1800)return'cerezos';return'costa'};
+VW.zona=(x,z)=>{x+=(VW.fb(x/650+3,z/650)-.5)*1500;z+=(VW.fb(x/650+40,z/650+9)-.5)*1500;const dv=Math.hypot(x-VW.PK[0],z-VW.PK[1]);if(dv<2700)return'volcan';if(x<-1800&&z<-1000)return'dragon';if(x<-2600)return'bosque';const L=VW.build().lav;if(Math.hypot((x-L[0])/3300,(z-L[1])/2300)<1)return'lavanda';if(x>1500&&z<L[1]-1500)return'cerezos';return'costa'};
 let TREEM=null;
 function magicGeos(){
   if(TREEM)return TREEM;const ico=d=>new THREE.IcosahedronGeometry(1,d),tr=c=>[new THREE.CylinderGeometry(.13,.26,2.6,6),c,M4(0,1.3,0)];
-  const copa=(t,a,b,c)=>mergeParts([tr(t),[ico(1),a,M4(0,4.1,0,2.2,1.55,2.2)],[ico(0),b,M4(1.35,3.6,.5,1.45,1.1,1.45,.5)],[ico(0),c,M4(-1.2,3.7,-.5,1.55,1.15,1.55,1)],[ico(0),b,M4(.15,5.1,-.2,1.45,1.05,1.45)]]);
-  const pino=(a,b,c)=>mergeParts([tr(0x4a3a5c),[new THREE.ConeGeometry(2,3.2,8),a,M4(0,2.9,0)],[new THREE.ConeGeometry(1.55,2.8,8),b,M4(0,4.6,0,1,1,1,.4)],[new THREE.ConeGeometry(1.05,2.6,8),c,M4(0,6.2,0,1,1,1,.8)]]);
+  const copa0=(t,a,b,c)=>mergeParts([tr(t),[ico(1),a,M4(0,4.1,0,2.2,1.55,2.2)],[ico(0),b,M4(1.35,3.6,.5,1.45,1.1,1.45,.5)],[ico(0),c,M4(-1.2,3.7,-.5,1.55,1.15,1.55,1)],[ico(0),b,M4(.15,5.1,-.2,1.45,1.05,1.45)]]);
+  const pino0=(a,b,c)=>mergeParts([tr(0x4a3a5c),[new THREE.ConeGeometry(2,3.2,8),a,M4(0,2.9,0)],[new THREE.ConeGeometry(1.55,2.8,8),b,M4(0,4.6,0,1,1,1,.4)],[new THREE.ConeGeometry(1.05,2.6,8),c,M4(0,6.2,0,1,1,1,.8)]]);
   const flor=(()=>{const p=[];for(let k=0;k<5;k++){const a=k*1.256,rr=.28+(k%2)*.16,x=Math.cos(a)*rr,z=Math.sin(a)*rr,h=.34+(k%3)*.12;p.push([new THREE.ConeGeometry(.03,h,3),0x3c8f58,M4(x,h/2,z)],[new THREE.OctahedronGeometry(.11,0),0xffffff,M4(x,h,z,1,.7,1)])}return mergeParts(p)})();
-  return TREEM={sak:copa(0x6b4238,0xff9fcb,0xffc2de,0xf584b8),lil:copa(0x4b3a68,0x9a6bf0,0xc09bff,0x7d50d8),tur:copa(0x3f4a5c,0x2fc4bd,0x7be8d8,0x1ea3ac),oro:copa(0x6e5038,0xffbe4d,0xffd98a,0xf79a3c),pin:pino(0x1f8f8c,0x2fb5a6,0x74e0c8),flor}}
+  const vol=(g,y0,y1)=>{const p=g.attributes.position,c=g.attributes.color;for(let i=0;i<p.count;i++){const t=Math.max(0,Math.min(1,(p.getY(i)-y0)/(y1-y0))),k=p.getY(i)<y0?.85:.66+.5*t;c.setXYZ(i,Math.min(1,c.getX(i)*k+.05*t),Math.min(1,c.getY(i)*k+.05*t),Math.min(1,c.getZ(i)*(k+.04*(1-t))+.04*t))}return g};
+  const copa=(...a)=>vol(copa0(...a),2.3,6),pino=(...a)=>vol(pino0(...a),1.4,7.4);
+  return TREEM={sak:copa(0x6b4238,0xff9fcb,0xffc2de,0xf584b8),lil:copa(0x4b3a68,0x9a6bf0,0xc09bff,0x7d50d8),tur:copa(0x3f4a5c,0x2fc4bd,0x7be8d8,0x1ea3ac),oro:copa(0x6e5038,0xffbe4d,0xffd98a,0xf79a3c),roj:copa(0x5b3a34,0xf0603f,0xff8a5c,0xd64545),pin:pino(0x1f8f8c,0x2fb5a6,0x74e0c8),flor}}
 const FLORES=[0xff7fb8,0xffd75e,0xb68cff,0xffffff,0x6fd8ff,0xff9d6b];
 function buildMagia(r,g,rnd,ox,oz){
   const T=terrain,RDm=routeDistFn(r),zo=(x,z)=>VW.zona(x-ox,z-oz),pos=(d,off,s)=>{const p=at(r,d);return[p.x-p.hz*off*s,p.z+p.hx*off*s,p]};
@@ -3294,9 +3427,61 @@ function buildMagia(r,g,rnd,ox,oz){
     stars.visible=osc;stars.position.copy(cam.position);aur.forEach((m,k)=>{m.visible=osc;m.position.copy(cam.position);m.rotation.y=Math.sin(t/40+k)*.25;m.material.opacity=.38+.14*Math.sin(t/4+k*2)})};
 }
 const VWX={on:null};
+// muros de piedra donde la carretera queda por encima del terreno (herraduras muy juntas)
+function buildMuros(r,T,grp,off,sd){
+  const pos=[],col=[],idx=[],A=new THREE.Color(0xcbb7d8),B=new THREE.Color(0x8d76a6);
+  for(const s of[-1,1]){let prev=-1;for(let i=0;i<r.n;i++){const a=Math.max(0,i-1),b=Math.min(r.n-1,i+1);let hx=r.x[b]-r.x[a],hz=r.z[b]-r.z[a];const l=Math.hypot(hx,hz)||1;hx/=l;hz/=l;
+      const x=r.x[i]-hz*off*s,z=r.z[i]+hx*off*s,yt=r.e[i]-sd+.05,yb=T.h(x,z)-1;if(yt-yb<1.25){prev=-1;continue}
+      const k=pos.length/3,sh=.9+.1*((i>>1)%2);pos.push(x,yt,z,x,yb,z);col.push(A.r*sh,A.g*sh,A.b*sh,B.r*sh,B.g*sh,B.b*sh);if(prev>=0)idx.push(prev,prev+1,k,prev+1,k+1,k);prev=k}}
+  if(!idx.length)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals();
+  grp.add(new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide})));
+}
+// mar: turquesa con olas y brillos que se mueven, espuma en la orilla no (la arena ya la marca)
+let SEAM=null;
+function seaMat(){
+  const n=256,cv=document.createElement('canvas');cv.width=cv.height=n;const x=cv.getContext('2d'),im=x.createImageData(n,n),h=new Float32Array(n*n);
+  const W=[[1,2,.9,.3],[3,-1,.7,1.7],[-2,4,.6,4],[5,3,.4,2.2],[-6,2,.3,5.1],[4,-7,.25,.9],[9,5,.16,3.3],[-8,10,.14,1.1]];
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){let v=0;for(const [a,b,m,f] of W)v+=m*Math.sin((a*i+b*j)/n*Math.PI*2+f);h[j*n+i]=v}
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const dx=h[j*n+(i+1)%n]-h[j*n+(i+n-1)%n],dy=h[((j+1)%n)*n+i]-h[((j+n-1)%n)*n+i],l=Math.hypot(dx*2.2,dy*2.2,1),o=(j*n+i)*4;im.data[o]=(-dx*2.2/l*.5+.5)*255;im.data[o+1]=(-dy*2.2/l*.5+.5)*255;im.data[o+2]=(1/l*.5+.5)*255;im.data[o+3]=255}
+  x.putImageData(im,0,0);const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(1400,1400);t.anisotropy=8;
+  return SEAM=new THREE.MeshPhongMaterial({color:0x22b8cc,emissive:0x07465a,specular:0xfff0dd,shininess:55,normalMap:t,normalScale:new THREE.Vector2(.55,.55)});
+}
+// monumentos grandes de la isla: castillo de hadas, árbol milenario, dragón y ríos de lava
+function buildGrandes(r,g,rnd,ox,oz){
+  const T=terrain,B=VW.build(),RDg=routeDistFn(r),im=new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true,emissive:0x14101c}),cy=(a,b,h,c,x,y,z,n=10)=>[new THREE.CylinderGeometry(a,b,h,n),c,M4(x,y+h/2,z)],co=(a,h,c,x,y,z,n=10)=>[new THREE.ConeGeometry(a,h,n),c,M4(x,y+h/2,z)];
+  const sitio=(road,t,off)=>{const a=B.R[road],i=Math.max(2,Math.min(a.length-3,Math.round(a.length*t))),dx=a[i+2][0]-a[i-2][0],dz=a[i+2][1]-a[i-2][1],l=Math.hypot(dx,dz)||1;return[ox+a[i][0]-dz/l*off,oz+a[i][1]+dx/l*off]};
+  const pon=(m,x,z,rad,near=6000)=>{if(RDg(x,z,rad+8)<rad+5)return;let y=1e9;for(let k=0;k<8;k++)y=Math.min(y,T.h(x+Math.cos(k*.785)*rad*.8,z+Math.sin(k*.785)*rad*.8));m.position.set(x,y-1,z);g.add(m)};
+  // castillo: torres con tejados de colores y banderas
+  {const P=[];const tor=(x,z,w,h,c)=>{P.push(cy(w,w*1.12,h,0xfff1f6,x,0,z),cy(w*1.25,w*1.05,h*.07,0xf6d9ea,x,h,z),co(w*1.4,h*.42,c,x,h*1.07,z),cy(.18,.18,h*.12,0xffd76a,x,h*1.47,z,5));for(let k=0;k<5;k++)P.push([new THREE.BoxGeometry(w*.34,w*.7,.3),0xffd98a,M4(x+Math.sin(k*1.257)*w*1.02,h*(.3+.13*(k%4)),z+Math.cos(k*1.257)*w*1.02,1,1,1,k*1.257)])};
+    P.push([new THREE.CylinderGeometry(34,46,22,9),0x9d86b8,M4(0,3,0)],[new THREE.CylinderGeometry(31,34,2,9),0x74d692,M4(0,14.5,0)]);const y=15,Q=P.length;
+    tor(0,0,7.5,46,0x7b5be0);tor(-15,8,4.6,31,0x2aa8b8);tor(15,7,4.6,34,0xff7f9f);tor(-10,-14,4,27,0xff7f9f);tor(11,-13,4,38,0x2aa8b8);tor(0,19,3.6,22,0x7b5be0);
+    P.push([new THREE.BoxGeometry(30,14,5),0xfbe4ef,M4(0,7,8)],[new THREE.BoxGeometry(24,16,5),0xfbe4ef,M4(0,8,-13)],[new THREE.BoxGeometry(5,14,22),0xf3d6e6,M4(-13,7,-3)],[new THREE.BoxGeometry(5,14,22),0xf3d6e6,M4(13,7,-3)],[new THREE.BoxGeometry(6,9,1.4),0x6b4a86,M4(0,4.5,11)]);
+    for(let k=Q;k<P.length;k++)P[k][2].premultiply(new THREE.Matrix4().makeTranslation(0,y,0));const ge=mergeParts(P);
+    for(const [rd,t,off] of[['v1',.62,150],['levB',.55,130],['vin1',.45,-160],['so',.45,120]]){const m=new THREE.Mesh(ge,im),[x,z]=sitio(rd,t,off);pon(m,x,z,48)}}
+  // árbol milenario con farolillos
+  {const P=[[new THREE.CylinderGeometry(4.5,9,46,11,4),0x6b4a5c,M4(0,22,0)]];for(let k=0;k<6;k++){const a=k*1.047;P.push([new THREE.ConeGeometry(3.4,15,6),0x5f4152,M4(Math.cos(a)*8,4,Math.sin(a)*8)]);P.push([new THREE.IcosahedronGeometry(16,1),[0xff9fcb,0xc09bff,0x7be8d8][k%3],M4(Math.cos(a)*19,48+(k%3)*5,Math.sin(a)*19,1,.7,1)])}
+    P.push([new THREE.IcosahedronGeometry(24,2),0xffb6d9,M4(0,64,0,1,.75,1)],[new THREE.IcosahedronGeometry(13,1),0xffd98a,M4(6,80,-4,1,.8,1)]);for(let k=0;k<26;k++){const a=k*2.4,q=12+(k%5)*5;P.push([new THREE.SphereGeometry(1.1,8,6),0xfff3a8,M4(Math.cos(a)*q,34-(k%4)*4,Math.sin(a)*q)])}
+    const ge=mergeParts(P);for(const [rd,t,off] of[['rates',.22,95],['v2',.5,-110],['berniab',.55,100]]){const m=new THREE.Mesh(ge,im),[x,z]=sitio(rd,t,off);pon(m,x,z,18)}}
+  // ríos de lava
+  {const px=VW.PK[0],pz=VW.PK[1],lm=new THREE.MeshBasicMaterial({color:0xff6a1e,side:THREE.DoubleSide});
+    for(let k=0;k<7;k++){const a0=k*.9+.35,pos=[],ix=[];let n=0;for(let q=250;q<1500;q+=22){const a=a0+Math.sin(q/170+k)*.12,x=ox+px+Math.cos(a)*q,z=oz+pz+Math.sin(a)*q,w=(q<400?9:7)*(1-(q-250)/1500);if(RDg(x,z,30)<22)break;const nx=-Math.sin(a)*w,nz=Math.cos(a)*w;pos.push(x+nx,T.h(x+nx,z+nz)+1.1,z+nz,x-nx,T.h(x-nx,z-nz)+1.1,z-nz);if(n){const b=n*2;ix.push(b-2,b-1,b,b-1,b+1,b)}n++}
+      if(n<3)continue;const ge=new THREE.BufferGeometry();ge.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));ge.setIndex(ix);g.add(new THREE.Mesh(ge,lm))}}
+  // dragón que da vueltas a su montaña (y te acompaña un rato en Tudons)
+  const cu=[],D=0xf2643d,D2=0xffc46b;for(let k=0;k<13;k++){const z=6-k*1.75,w=k<2?1.15:k<7?1.75-.06*Math.abs(k-4):1.55-(k-6)*.2;cu.push([new THREE.IcosahedronGeometry(Math.max(.3,w),1),k%2?D:0xe5532f,M4(0,Math.sin(k*.55)*.55,z,1,.95,1.15)]);if(k>1&&k<12)cu.push([new THREE.ConeGeometry(.32,1.1,4),D2,M4(0,Math.sin(k*.55)*.55+w*.95+.3,z)])}
+  cu.push([new THREE.BoxGeometry(1.5,1.15,2.6),D,M4(0,.5,8.6)],[new THREE.BoxGeometry(1.15,.5,1.5),D2,M4(0,.1,10.1)],[new THREE.ConeGeometry(.26,1.7,5),D2,M4(.55,1.7,7.6)],[new THREE.ConeGeometry(.26,1.7,5),D2,M4(-.55,1.7,7.6)],[new THREE.SphereGeometry(.24,8,6),0x1b1030,M4(.76,.75,9)],[new THREE.SphereGeometry(.24,8,6),0x1b1030,M4(-.76,.75,9)],[new THREE.ConeGeometry(.9,2,4),D2,M4(0,-.2,-17,1,1,.3)]);
+  const ala=()=>{const ge=new THREE.BufferGeometry(),v=[0,0,3,9,1.6,3.6,8,0,-2.5, 0,0,3,8,0,-2.5,4,-.3,-2, 0,0,3,4,-.3,-2,0,0,-3.5, 9,1.6,3.6,14,.4,.4,8,0,-2.5];ge.setAttribute('position',new THREE.Float32BufferAttribute(v,3));ge.computeVertexNormals();return ge};
+  const wm=new THREE.MeshLambertMaterial({color:0xffa552,side:THREE.DoubleSide,emissive:0x3a1408}),dr=[0,1].map(k=>{const q=new THREE.Group();q.add(new THREE.Mesh(mergeParts(cu),im));const a=new THREE.Mesh(ala(),wm),b=new THREE.Mesh(ala(),wm);b.scale.x=-1;a.position.set(1.1,.6,0);b.position.set(-1.1,.6,0);q.add(a,b);q.userData={a,b};q.scale.setScalar(k?1.5:3);g.add(q);return q});
+  // sol o luna grande en el horizonte
+  const sc=document.createElement('canvas');sc.width=sc.height=256;const sx=sc.getContext('2d'),sg=sx.createRadialGradient(128,128,20,128,128,126);sg.addColorStop(0,'rgba(255,255,250,1)');sg.addColorStop(.3,'rgba(255,248,225,1)');sg.addColorStop(.34,'rgba(255,220,220,.5)');sg.addColorStop(1,'rgba(255,190,230,0)');sx.fillStyle=sg;sx.fillRect(0,0,256,256);
+  const sol=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(sc),transparent:true,depthWrite:false,fog:false}));sol.scale.set(1500,1500,1);sol.renderOrder=-1;g.add(sol);
+  return now=>{const t=now/1000,p=at(r,S.dist);
+    if(SEAM){SEAM.normalMap.offset.set(t*.012%1,t*.02%1)}
+    dr.forEach((q,k)=>{const cx=k?p.x+p.hx*120:ox+B.ttudons[0],cz=k?p.z+p.hz*120:oz+B.ttudons[1],R2=k?125:560,a=t/(k?13:26)+k*2,y=k?p.e+36+Math.sin(t/3)*8:760+Math.sin(t/6)*40;const vis=!k||VW.zona(p.x-ox,p.z-oz)==='dragon';q.visible=vis;if(!vis)return;q.position.set(cx+Math.cos(a)*R2,y,cz+Math.sin(a)*R2);q.rotation.set(0,-a,.28);const f=Math.sin(t*(k?4.6:3))*.55;q.userData.a.rotation.z=f;q.userData.b.rotation.z=-f});
+    {const d=SUND;sol.position.set(cam.position.x+d.x*5000,cam.position.y+Math.max(.1,d.y*.55)*5000,cam.position.z+d.z*5000)}};
+}
 function buildIsla(r){
   VWX.on=null;if(!r.vw||!world||!terrain)return;const g=new THREE.Group(),T=terrain,[ox,oz]=r.vwo,rnd=rng(77);
-  const sea=new THREE.Mesh(new THREE.CircleGeometry(24000,48),new THREE.MeshLambertMaterial({color:0x1fb6c9,emissive:0x063a4a}));sea.rotation.x=-Math.PI/2;sea.position.set(ox,.2,oz);g.add(sea);
+  const sea=new THREE.Mesh(new THREE.CircleGeometry(26000,64),seaMat());sea.rotation.x=-Math.PI/2;sea.position.set(ox,.2,oz);g.add(sea);
   // palmeras junto al mar
   {const parts=[[new THREE.CylinderGeometry(.13,.24,7,6),0x8a6d4b,M4(0,3.5,0)]];
     for(let k=0;k<8;k++){const lf=new THREE.ConeGeometry(.42,3.3,4);lf.scale(1,1,.25);lf.rotateX(Math.PI/2);lf.translate(0,0,1.55);lf.rotateX(k%2?.5:.22);lf.rotateY(k*Math.PI/4);parts.push([lf,k%2?0x3f8a3c:0x57a548,M4(0,7,0)])}
@@ -3315,14 +3500,14 @@ function buildIsla(r){
   const cols=[0xe5483b,0xf2b632,0x3a86d1,0x49a35a,0x9b59b6,0xff7a3d];
   for(let k=0;k<12;k++){const p=at(r,r.total*(k+.5)/12),s=k%2?-1:1,m=new THREE.Mesh(mergeParts([[new THREE.SphereGeometry(9,14,10),cols[k%6],M4(0,16,0,1,1.12,1)],[new THREE.ConeGeometry(6.6,9,14,1,true),cols[(k+1)%6],M4(0,5.6,0,1,-1,1)],[new THREE.BoxGeometry(2.4,2,2.4),0x7a5a3a,M4(0,-1.5,0)]]),bm);
     m.position.set(p.x-p.hz*s*(170+rnd()*160),p.e+75+rnd()*70,p.z+p.hx*s*(170+rnd()*160));m.userData={a:rnd()*6,y:m.position.y};g.add(m);ball.push(m)}
-  const mg=buildMagia(r,g,rnd,ox,oz);world.add(g);
-  VWX.on=now=>{mg(now);const t=now/1000;smoke.forEach((s,k)=>{const f=((t/38+k/9)%1);s.position.set(px+f*420,y0+60+f*620,pz-f*160);const z=150+f*560;s.scale.set(z,z,1);s.material.opacity=.55*(1-f)*Math.min(1,f*6)});
+  const mg=buildMagia(r,g,rnd,ox,oz),gr2=buildGrandes(r,g,rnd,ox,oz);world.add(g);
+  VWX.on=now=>{mg(now);gr2(now);const t=now/1000;smoke.forEach((s,k)=>{const f=((t/38+k/9)%1);s.position.set(px+f*420,y0+60+f*620,pz-f*160);const z=150+f*560;s.scale.set(z,z,1);s.material.opacity=.55*(1-f)*Math.min(1,f*6)});
     boats.forEach(m=>{const u=m.userData;m.position.x=u.x+Math.sin(t/50+u.a)*60;m.position.z=u.z+Math.cos(t/50+u.a)*60;m.rotation.y=t/50+u.a+Math.PI/2;m.rotation.z=Math.sin(t+u.a)*.05});
     ball.forEach(m=>{const u=m.userData;m.position.y=u.y+Math.sin(t/9+u.a)*8})};
 }
 // dibujo de la isla para los mapas (el del simulador y las tarjetas de etapas)
 VW.paint=function(m,W,H,T){ // T: píxel -> coordenadas de la isla
-  const ZC={costa:[118,214,142],bosque:[62,152,176],lavanda:[172,140,232],cerezos:[246,170,208],volcan:[120,150,170]},S=3,c=document.createElement('canvas');c.width=Math.ceil(W/S);c.height=Math.ceil(H/S);const x=c.getContext('2d'),im=x.createImageData(c.width,c.height);
+  const ZC={costa:[118,214,142],bosque:[62,152,176],lavanda:[172,140,232],cerezos:[246,170,208],volcan:[120,150,170],dragon:[236,150,92]},S=3,c=document.createElement('canvas');c.width=Math.ceil(W/S);c.height=Math.ceil(H/S);const x=c.getContext('2d'),im=x.createImageData(c.width,c.height);
   for(let j=0;j<c.height;j++)for(let i=0;i<c.width;i++){const [a,b]=T(i*S,j*S),h=VW.H(a,b),o=(j*c.width+i)*4;let q=[38,176,200];
     if(h>=0){const sh=1+Math.max(-.25,Math.min(.25,(h-VW.H(a-90,b-90))/110)),zc=ZC[VW.zona(a,b)],t=h<7?[255,230,189]:h<560?zc:[92,78,120];q=t.map(v=>v*sh)}
     im.data[o]=q[0];im.data[o+1]=q[1];im.data[o+2]=q[2];im.data[o+3]=255}
@@ -3331,15 +3516,16 @@ let vwBg=null;
 function vwOpen(){
   $('#ovStart').classList.add('hide');$('#ovVW').classList.remove('hide');const L=$('#vwList');if(L.childElementCount)return;
   L.innerHTML='<p class="note">Preparando la isla…</p>';
-  setTimeout(()=>{L.innerHTML='';const W=300,H=230,k=21500/W,B=VW.build().R;
+  setTimeout(()=>{L.innerHTML='';const W=300,H=230,k=26500/W,B=VW.build().R;
     if(!vwBg){vwBg=document.createElement('canvas');vwBg.width=W;vwBg.height=H;const m=vwBg.getContext('2d');VW.paint(m,W,H,(i,j)=>[(i-W/2)*k,(j-H/2)*k]);m.strokeStyle='rgba(255,255,255,.5)';m.lineWidth=1.3;for(const a of Object.values(B)){m.beginPath();a.forEach((p,i)=>{const u=W/2+p[0]/k,v=H/2+p[1]/k;i?m.lineTo(u,v):m.moveTo(u,v)});m.stroke()}}
     for(const s of VW.ST){const r=buildRoute(VW.route(s.id),s.n),P=VW.pts(s.id),b=document.createElement('button');b.className='vwc';b.dataset.id=s.id;
-      b.innerHTML=`<canvas width="${W}" height="${H}"></canvas><span class="vwt"><b>${esc(s.n)}</b><em>${esc(s.t)}</em><small>${esc(s.d)}</small><canvas class="vwp" width="320" height="56"></canvas><span class="num">${fmt(r.total/1000,1)} km · ${fmt(r.up)} m+ · máx. ${fmt(r.gmax*100)} %</span></span>`;
+      b.innerHTML=`<canvas width="${W}" height="${H}"></canvas><span class="vwt"><b>${esc(s.n)}</b><em>${esc(s.k?VW.kmR(s.k):s.t)}</em><small>${esc(s.d)}</small><canvas class="vwp" width="320" height="56"></canvas><span class="num">${fmt(r.total/1000,1)} km · ${fmt(r.up)} m+ · máx. ${fmt(r.gmax*100)} %</span></span>`;
       const [c1,c2p]=b.querySelectorAll('canvas'),m=c1.getContext('2d');m.drawImage(vwBg,0,0);m.lineJoin='round';
       const path=()=>{m.beginPath();P.forEach((p,i)=>{const u=W/2+p[0]/k,v=H/2+p[1]/k;i?m.lineTo(u,v):m.moveTo(u,v)});m.stroke()};m.strokeStyle='#fff';m.lineWidth=7;path();m.strokeStyle='#ff5a2b';m.lineWidth=4;path();
       const dot=(p,c)=>{m.fillStyle=c;m.strokeStyle='#fff';m.lineWidth=2.5;m.beginPath();m.arc(W/2+p[0]/k,H/2+p[1]/k,6.5,0,7);m.fill();m.stroke()};dot(P[P.length-1],'#12201a');dot(P[0],'#46d98a');
       const x=c2p.getContext('2d'),hi=Math.max(r.maxE,320);for(let i=0;i<320;i++){const p=at(r,r.total*i/320),h=3+p.e/hi*50;x.fillStyle=gradeCol(p.g);x.fillRect(i,56-h,1.3,h)}
-      b.onclick=()=>{$('#ovVW').classList.add('hide');$('#ovStart').classList.remove('hide');loadErr('');loadRoute({name:s.n,src:'isla',pts:VW.route(s.id)})};L.append(b)}},30);
+      b.onclick=()=>{$('#ovVW').classList.add('hide');$('#ovStart').classList.remove('hide');loadErr('');loadRoute({name:s.n,src:'isla',pts:VW.route(s.id)})};L.append(b)}
+    {const b=document.createElement('button');b.className='vwc';b.dataset.id='libre';b.innerHTML=`<canvas width="${W}" height="${H}"></canvas><span class="vwt"><b>Explorar la isla</b><em>Sin etapa</em><small>Sales del puerto y en cada cruce eliges por dónde seguir. Sin final: ruedas lo que quieras.</small><span class="num">${fmt(VW.kmRed(),0)} km de carreteras</span></span>`;b.querySelector('canvas').getContext('2d').drawImage(vwBg,0,0);b.onclick=()=>{$('#ovVW').classList.add('hide');$('#ovStart').classList.remove('hide');loadErr('');vwExplore()};L.append(b)}},30);
 }
 $('#mVW').onclick=vwOpen;$('#vwClose').onclick=()=>{$('#ovVW').classList.add('hide');$('#ovStart').classList.remove('hide')};
 $('#mStr').onclick=()=>{libTab='str';$('#ovLib').classList.remove('hide');libRender()};
