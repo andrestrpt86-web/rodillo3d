@@ -232,6 +232,7 @@ code{background:#0b1410;padding:1px 5px;border-radius:5px}
   <div class="card">
     <h1>Pedalea tus rutas en <b>3D</b></h1>
     <p>Elige por dónde quieres rodar hoy.</p>
+    <p class="note" id="verTxt" style="margin:0 0 8px"></p>
     <div class="modes"><button id="mStr"><b>Ruta de Strava</b><small>Tus rutas reales, con su relieve y sus pueblos</small></button><button id="mVW"><b>Mundo virtual</b><small>Una isla con nueve etapas, puertos como Rates, Bèrnia o Tudons, y rodada libre</small></button></div>
     <div id="drop">Otras opciones, o suelta aquí un archivo GPX, TCX o FIT
       <div class="row" style="justify-content:center"><label class="pri btnl" for="file">Elegir archivo</label><button id="bLib">Mis rutas guardadas</button><button id="bDemo">Probar con ruta de ejemplo</button><button id="bMk">Crear ruta</button><button id="bRoam">Rodada libre</button><button id="mShop">Tienda de bicis</button></div>
@@ -1565,13 +1566,13 @@ function pipeInit(w,h){
   const M4u=()=>({value:new THREE.Matrix4()}),V2=()=>({value:new THREE.Vector2()}),V3=()=>({value:new THREE.Vector3()}),T=()=>({value:null}),F=(x=0)=>({value:x});
   const S=(u,f)=>new THREE.ShaderMaterial({glslVersion:THREE.GLSL3,depthTest:false,depthWrite:false,toneMapped:false,uniforms:u,vertexShader:'out vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:GL_C+f});
   PIPE.mAO=S({d:T(),ip:M4u(),p:M4u(),sun:V3(),px:V2(),f:F(),q:F(1)},`uniform sampler2D d;uniform mat4 ip,p;uniform vec3 sun;uniform vec2 px;uniform float f,q;
-   vec3 P(vec2 u){vec4 c=ip*vec4(u*2.-1.,texture(d,u).r*2.-1.,1.);return c.xyz/c.w;}
+   vec3 P(vec2 u){u=(floor(u/px)+.5)*px;vec4 c=ip*vec4(u*2.-1.,texture(d,u).r*2.-1.,1.);return c.xyz/c.w;}
    void main(){float z=texture(d,v).r;if(z>=1.){o=vec4(1.);return;}vec3 a=P(v);float ds=-a.z;if(ds>90.){o=vec4(1.);return;}
     vec3 r1=P(v+vec2(px.x,0.))-a,l1=a-P(v-vec2(px.x,0.)),u1=P(v+vec2(0.,px.y))-a,d1=a-P(v-vec2(0.,px.y));vec3 n=normalize(cross(abs(r1.z)<abs(l1.z)?r1:l1,abs(u1.z)<abs(d1.z)?u1:d1));
     float R=.55,sc=R*p[1][1]*.5/ds,j=ign(gl_FragCoord.xy,f),oc=0.;int N=q>1.5?12:8;
     for(int i=0;i<N;i++){float t=(float(i)+j)/float(N),an=t*6.2831853*2.6+j*6.2831853;vec2 u=v+vec2(cos(an)*px.y/px.x*0.+cos(an),sin(an))*vec2(p[0][0]/p[1][1],1.)*sc*sqrt(t);vec3 k=P(u)-a;float l=dot(k,k),c=max(dot(n,k)*inversesqrt(l+1e-4)-.09,0.);oc+=c*smoothstep(1.,0.,l/(R*R*2.2));}
     float ao=clamp(1.-oc/float(N)*2.1,0.,1.);
-    float sh=1.;if(ds<45.&&dot(n,sun)>.02){vec3 st=sun*(.42/8.);vec3 c=a+n*.012*(1.+ds*.08)+st*j;for(int i=0;i<8;i++){c+=st;vec4 s=p*vec4(c,1.);vec2 u=s.xy/s.w*.5+.5;float g=P(u).z-c.z;if(g>.012*(1.+ds*.1)&&g<.22){sh=.0;break;}}}
+    float sh=1.;if(ds<45.&&dot(n,sun)>.1){vec3 st=sun*(.42/8.);vec3 c=a+n*.012*(1.+ds*.08)+st*j;for(int i=0;i<8;i++){c+=st;vec4 s=p*vec4(c,1.);vec2 u=s.xy/s.w*.5+.5;float g=P(u).z-c.z;if(g>.03*(1.+ds*.12)&&g<.22){sh=.0;break;}}}
     float fd=smoothstep(90.,50.,ds);o=vec4(mix(1.,ao,fd),mix(1.,sh,smoothstep(45.,25.,ds)),0.,1.);}`);
   PIPE.mCP=S({t:T(),d:T(),ao:T(),iv:M4u(),cp:V3(),hor:V3(),sc:V3(),sun:V3(),b:F(),apx:V2()},`uniform sampler2D t,d,ao;uniform mat4 iv;uniform vec3 cp,hor,sc,sun;uniform float b;uniform vec2 apx;
    void main(){vec4 c=texture(t,v);float z=texture(d,v).r;if(z<1.){vec2 A=vec2(0.);for(int i=0;i<4;i++)A+=texture(ao,v+(vec2(float(i&1),float(i>>1))-.5)*apx*1.3).xy;A*=.25;
@@ -4255,6 +4256,10 @@ function draw2D(dt){
 const DPR=Math.min(devicePixelRatio||1,2);
 const QL=[{pr:Math.min(DPR,1.25),far:1100,far3:1600,bots:150,labels:false},{pr:Math.min(DPR,1.6),far:1700,far3:2800,bots:300,labels:true},{pr:Math.min(DPR,1.6),far:2500,far3:4800,bots:500,labels:true},{pr:DPR,far:3400,far3:6800,bots:700,labels:true}];
 const farV=()=>MODE2D?Q.far:route&&route.vw?Math.min(6500,(Q.far3||Q.far)*2):(Q.far3||Q.far);
+// versión: se ve en la pantalla de inicio y avisa si el navegador ha guardado una antigua
+const VER='23-12-2026 10:27';
+{const v=$('#verTxt');if(v)v.textContent='Versión '+VER+' · vista '+(MODE2D?'ligera (sin 3D)':'3D');
+if(/github\.io$/.test(location.hostname))setTimeout(async()=>{try{const t=await(await fetch(location.pathname+'?n='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const VER='([^'@]+)'/);if(m&&m[1]!==VER&&v){v.innerHTML='Tienes la versión '+VER+' y ya hay una nueva ('+esc(m[1])+'). ';const b=document.createElement('button');b.className='pri';b.textContent='Actualizar';b.onclick=()=>location.replace(location.pathname+'?v='+Date.now());v.append(b)}}catch(e){}},1500)}
 const QN=['mínima','baja','media','alta'];
 const Q={lv:3,...QL[3]};
 function setQuality(lv){
@@ -4266,7 +4271,7 @@ function setQuality(lv){
 // si la tablet corta los gráficos por falta de memoria: se guarda la salida y se vuelve con menos calidad
 if(renderer){renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();try{liveSave()}catch(_){}toast('La tablet ha cortado los gráficos un momento. La salida sigue y está guardada.',6000)});
   renderer.domElement.addEventListener('webglcontextrestored',()=>setTimeout(()=>{PIPE.w=0;PIPE.first=true;Q.mal=Q.lv;Q.malT=performance.now();if(set.quality==='auto')setQuality(Q.lv-1);applyAmb()},50))}
-setQuality(set.quality==='auto'?(()=>{try{return +(localStorage.getItem('r3d_nivel')??2)}catch(e){return 2}})():+set.quality);applyAmb();setInterval(()=>{if(!set.tod||set.tod==='auto')applyAmb()},600000);
+setQuality(set.quality==='auto'?(()=>{try{return +(localStorage.getItem('r3d_nivel2')??2)}catch(e){return 2}})():+set.quality);applyAmb();setInterval(()=>{if(!set.tod||set.tod==='auto')applyAmb()},600000);
 if(MODE2D)setTimeout(()=>toast('Vista ligera: este ordenador no tiene 3D por tarjeta gráfica, así que uso una vista más sencilla que va fluida.',7000),800);
 let fpsR=null,fpsG=0,lentos=0;const FPSL={s:0,n:0,min:999};
 let fpsN=0,fpsT=performance.now(),fpsNow=0,goodSince=0,diagT=0;
@@ -4276,8 +4281,8 @@ function fpsTick(now){
   if(set.quality==='auto'&&route&&!document.hidden){
     if(route!==fpsR){fpsR=route;fpsG=now+8000;lentos=0}
     if(now<fpsG){goodSince=now;return}
-    if(S.run){FPSL.s+=fpsNow;FPSL.n++;FPSL.min=Math.min(FPSL.min,fpsNow);if(FPSL.n%15===0)try{localStorage.setItem('r3d_nivel',Q.lv);localStorage.setItem('r3d_fps',JSON.stringify({pr:Q.pr,m:Math.round(FPSL.s/FPSL.n),min:Math.round(FPSL.min),q:Q.lv}))}catch(e){}}
-    lentos=fpsNow<33?lentos+1:0;
+    if(S.run){FPSL.s+=fpsNow;FPSL.n++;FPSL.min=Math.min(FPSL.min,fpsNow);if(FPSL.n%15===0)try{localStorage.setItem('r3d_nivel2',Q.lv);localStorage.setItem('r3d_fps',JSON.stringify({pr:Q.pr,m:Math.round(FPSL.s/FPSL.n),min:Math.round(FPSL.min),q:Q.lv}))}catch(e){}}
+    lentos=fpsNow<(Q.lv<=1?20:Q.lv===2?28:40)?lentos+1:0;
     if(lentos>=3&&Q.lv>0){lentos=0;Q.mal=Q.lv;Q.malT=now;setQuality(Q.lv-1);goodSince=now}
     else if(fpsNow>55){if(!goodSince)goodSince=now;else if(now-goodSince>20000&&Q.lv<3&&(Q.lv+1<(Q.mal??9)||now-Q.malT>600000)){setQuality(Q.lv+1);goodSince=now}}
     else goodSince=now;
