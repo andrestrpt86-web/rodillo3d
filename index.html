@@ -144,6 +144,7 @@ a{color:#ffb199}
 .btst{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin-top:6px}.btst .ok{color:#46d98a;font-weight:700}
 #wkc{width:100%;height:54px;display:block;margin-top:6px;border-radius:6px;background:rgba(255,255,255,.05)}
 textarea{width:100%;background:#0b1410;border:1px solid var(--line);border-radius:8px;padding:8px;font:15px/1.4 ui-monospace,Menlo,monospace;color:var(--ink)}
+@media(min-width:761px){#mid{position:fixed;top:66px;left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:stretch;z-index:2;pointer-events:none;width:max-content;max-width:calc(100vw - 470px)}#mid #grade,#mid #seg{position:static;transform:none}#mid #grade{display:flex;flex-direction:column;justify-content:center;flex:none;border-radius:12px}#mid #seg{padding:6px 14px;min-width:0;max-width:none;justify-content:center}#mid #seg.hide{display:none}}
 @media(max-width:760px){#wk{width:220px}#seg{top:auto;bottom:170px}}
 #toast{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);background:#111;border:1px solid var(--line);padding:10px 16px;border-radius:10px;max-width:min(560px,90vw);text-align:center;z-index:40}
 @media(max-width:760px){#side{width:130px}#map,#ahead{width:130px;height:120px}#riders{display:none}#hud{grid-template-columns:repeat(2,auto)}#hud .num{font-size:22px}#hud .big .num{font-size:40px}#grade{top:auto;bottom:116px}#keys{display:none}}
@@ -179,8 +180,8 @@ textarea{width:100%;background:#0b1410;border:1px solid var(--line);border-radiu
   </div>
   <div class="hide"><span id="hNP">–</span><small id="hIF"></small><span id="hTSS">0</span><small id="hKJ"></small><i id="hSc"></i><span id="hSf">Asfalto</span><span id="hE">0</span><div id="hGw" class="hide"><span id="hGh">–</span></div></div>
 </div>
-<div id="grade"><span class="num" id="hG">0,0 %</span><small>pendiente</small></div>
-<div id="seg" class="hide" aria-live="polite"></div>
+<div id="mid"><div id="grade"><span class="num" id="hG">0,0 %</span><small>pendiente</small></div>
+<div id="seg" class="hide" aria-live="polite"></div></div>
 <div id="jx" class="hide" aria-live="polite"><small id="jxT">Cruce</small><div id="jxB"></div></div>
 <div id="wk" class="hide"><div class="wkh"><span id="wkName"></span><span id="wkLeft"></span></div><div class="wkm"><span class="num" id="wkT">0</span><small>W objetivo · <span id="wkPct"></span></small><span class="num" id="wkB" style="font-size:26px">0:00</span><small>quedan en este bloque</small></div><div id="wkNext" class="note"></div><canvas id="wkc"></canvas></div>
 <div id="side"><canvas id="map"></canvas><canvas id="ahead" aria-label="Perfil de los próximos 2 km"></canvas><div id="riders"><h3>Ciclistas cerca</h3><div id="rList"></div></div></div>
@@ -4545,7 +4546,7 @@ const DPR=Math.min(devicePixelRatio||1,2);
 const QL=[{pr:Math.min(DPR,1.6),sm:1536,far:1100,far3:1500,bots:150,labels:false},{pr:Math.min(DPR,1.6),sm:2048,far:1700,far3:2400,bots:300,labels:true},{pr:Math.min(DPR,1.6),sm:2048,far:2500,far3:4800,bots:500,labels:true},{pr:DPR,sm:3072,far:3400,far3:6800,bots:700,labels:true}];
 const farV=()=>MODE2D?Q.far:route&&route.vw?Math.min(6500,(Q.far3||Q.far)*2):(Q.far3||Q.far);
 // versión: se ve en la pantalla de inicio y avisa si el navegador ha guardado una antigua
-const VER='30-12-2026 12:28';
+const VER='30-12-2026 12:31';
 {const v=$('#verTxt');if(v)v.textContent='Versión '+VER+' · vista '+(MODE2D?'ligera (sin 3D)':'3D');
 if(/github\.io$/.test(location.hostname))setTimeout(async()=>{try{const t=await(await fetch(location.pathname+'?n='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const VER='([^'@]+)'/);if(m&&m[1]!==VER&&v){v.innerHTML='Tienes la versión '+VER+' y ya hay una nueva ('+esc(m[1])+'). ';const b=document.createElement('button');b.className='pri';b.textContent='Actualizar';b.onclick=()=>location.replace(location.pathname+'?v='+Date.now());v.append(b)}}catch(e){}},1500)}
 const QN=['mínima','baja','media','alta'];
