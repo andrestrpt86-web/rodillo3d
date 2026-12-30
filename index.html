@@ -125,7 +125,7 @@ a{color:#ffb199}
 #keys{position:fixed;left:10px;bottom:116px;background:var(--panel);border-radius:10px;padding:6px 10px;color:var(--mute);font-size:13px}
 #jx{position:fixed;top:146px;left:50%;transform:translateX(-50%);background:var(--panel);border-radius:12px;padding:6px 10px;display:flex;flex-direction:column;align-items:center;gap:4px;z-index:6}#jx small{color:var(--mute);font-size:13px}#jxB{display:flex;gap:6px}#jxB button{min-height:44px;padding:4px 12px;font:700 16px Barlow,sans-serif;display:flex;flex-direction:column;align-items:center;max-width:170px}#jxB button i{font-style:normal;font-size:22px;line-height:1}#jxB button span{font-size:11px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}#jxB button.on{background:var(--acc);color:#fff}#jxB button.on span{color:#fff}
 #seg{position:fixed;top:146px;left:50%;transform:translateX(-50%);background:var(--panel);border-radius:12px;padding:8px 14px;text-align:center;display:flex;flex-direction:column;gap:2px;min-width:240px;max-width:90vw}
-#seg b{font:800 20px "Barlow Condensed",sans-serif}#seg span{font-size:14px;color:var(--mute)}#seg .gd{color:var(--ok);font-weight:600}#seg .bd{color:#ff8a6b;font-weight:600}#seg .kom{color:#ffd166;font-weight:700}
+#seg b{font:800 20px "Barlow Condensed",sans-serif}#seg span{font-size:14px;color:var(--mute)}#seg .gd{color:var(--ok);font-weight:600}#seg .bd{color:#ff8a6b;font-weight:600}#seg .trs{display:flex;gap:3px;height:9px;margin:5px 0 3px}#seg .trs i{border-radius:3px}#seg .trs i.on{outline:2px solid #fff}#seg .tn{font:700 17px 'Barlow Condensed',sans-serif;color:#fff}.trt{width:100%;margin-top:6px;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.trt td{padding:3px 4px;border-top:1px solid rgba(255,255,255,.1)}.trt i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}#seg .kom{color:#ffd166;font-weight:700}
 #wk{position:fixed;right:10px;bottom:116px;width:300px;background:var(--panel);border-radius:14px;padding:10px 12px}
 #wk .wkh{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
 #wk .wkm{display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:0 8px;margin:4px 0}
@@ -2057,6 +2057,7 @@ function instChunks(items,geo,mat,mfn,cfn,grp,near){
     im.frustumCulled=false;grp.add(im);treeSegs.push({x:cx,z:cz,r:rad+30,ms:[im],near});
   }
 }
+function trMat(i,n,g){const c=document.createElement('canvas');c.width=192;c.height=120;const x=c.getContext('2d'),k=gradeCol(g);x.fillStyle='#fff';x.fillRect(0,0,192,120);x.fillStyle='#14201b';x.fillRect(5,5,182,110);x.fillStyle=k;x.fillRect(5,50,182,65);x.textAlign='center';x.textBaseline='middle';x.fillStyle='#fff';x.font='800 32px "Barlow Condensed",sans-serif';x.fillText(`TRAMO ${i}/${n}`,96,29);x.fillStyle=g>=.09||g<-.02?'#fff':'#14201b';x.font='800 52px "Barlow Condensed",sans-serif';x.fillText(fmt(g*100,1)+' %',96,85);return new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c)})}
 function kmMat(n){const c=document.createElement('canvas');c.width=128;c.height=64;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,128,64);x.fillStyle='#c21f3a';x.fillRect(0,0,128,16);x.fillStyle='#12201a';x.font='800 40px "Barlow Condensed",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('km '+n,64,42);return new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c)})}
 /* ---------- edificios: fachadas, tejados de teja, balcones, aceras e iglesias ---------- */
 const mkCv=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
@@ -2184,6 +2185,7 @@ function buildProps(r,T,grp){
   instChunks(rocks,new THREE.DodecahedronGeometry(1,0),LMat({color:0x8d8a83}),(o,p,sc,E)=>{p.set(o.x,o.y-o.sc*.3,o.z);sc.set(o.sc*1.3,o.sc*.8,o.sc);E.set(0,o.yaw,0)},null,grp,1200);
   const postM=LMat({color:0xffffff}),postG=new THREE.BoxGeometry(.16,1.1,.16);postG.translate(0,.55,0);
   for(const o of all.filter(o=>o.k==='km')){const g=new THREE.Group();const pm=new THREE.Mesh(postG,postM);g.add(pm);const sp=new THREE.Sprite(kmMat(o.n));sp.scale.set(1.5,.75,1);sp.position.set(0,1.6,0);g.add(sp);g.position.set(o.x,o.y,o.z);grp.add(g);treeSegs.push({x:o.x,z:o.z,r:2,ms:[g],near:500})}
+  for(const c of r.climbs){const T=tramosDe(r,c);if(T.length>1)T.forEach((t,i)=>{let d=t.a+(i?0:14);if(Math.abs(d/1000-Math.round(d/1000))*1000<14)d+=22;const p=at(r,d),x=p.x-p.hz*4.7,z=p.z+p.hx*4.7,g=new THREE.Group();g.add(new THREE.Mesh(postG,postM));const sp=new THREE.Sprite(trMat(i+1,T.length,t.g));sp.scale.set(1.9,1.19,1);sp.position.set(0,1.75,0);g.add(sp);g.position.set(x,p.e,z);grp.add(g);treeSegs.push({x,z,r:2,ms:[g],near:420})})}
 
 }
 let roadGrp=null;
@@ -2439,8 +2441,40 @@ function makeRider(jersey,opt={}){
   pose(0);
   const hx2=c=>'#'+c.toString(16).padStart(6,'0');
   g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;if(!o.material.defines||!('MOVIL' in o.material.defines))conDef(o.material,'MOVIL')}});
-  return {g,bike,wheels,pose,mJ,comp:cm,st:0,tk:0,seed:(n0*7.3)%60,skin2:hx2(skin.color.getHex()),helm2:hx2(hM.color.getHex())};
+  return {g,bike,wheels,pose,mJ,kind,ub,pal:[skinC,fm.color.getHex(),helmC],pies:[...legs.map(l=>l.sh),...legs.map(l=>l.cr)],comp:cm,st:0,tk:0,seed:(n0*7.3)%60,skin2:hx2(skin.color.getHex()),helm2:hx2(hM.color.getHex())};
 }
+
+/* ---------- rivales soldados: cada ciclista es una sola malla (1 orden de dibujo en vez de 17) y otra ligera para los lejanos ---------- */
+const SLOT=[0x010203,0x020401,0x030105,0x040206],MLUZ={value:2},SOLDA=new Map(); // maillot, piel, cuadro, casco
+function agrupa(g,cel){ // junta los vértices cercanos: mucha menos geometría con la misma silueta
+  const A=g.attributes,n=A.position.count,mp=new Map(),id=new Uint32Array(n),re=[],ac=[];
+  for(let i=0;i<n;i++){const k=[A.skinIndex.getX(i),Math.round(A.position.getX(i)/cel),Math.round(A.position.getY(i)/cel),Math.round(A.position.getZ(i)/cel),A.slot.getX(i),A.color.getX(i)*9|0,A.color.getY(i)*9|0].join();let j=mp.get(k);if(j===undefined){j=re.length;mp.set(k,j);re.push(i);ac.push([0,0,0,0,0,0,0])}id[i]=j;const a=ac[j];a[0]+=A.position.getX(i);a[1]+=A.position.getY(i);a[2]+=A.position.getZ(i);a[3]+=A.normal.getX(i);a[4]+=A.normal.getY(i);a[5]+=A.normal.getZ(i);a[6]++}
+  const I=[],ya=new Set(),x=g.index.array;for(let i=0;i<x.length;i+=3){const a=id[x[i]],b=id[x[i+1]],c=id[x[i+2]];if(a===b||b===c||a===c)continue;const m=Math.min(a,b,c),k=m===a?a+'_'+b+'_'+c:m===b?b+'_'+c+'_'+a:c+'_'+a+'_'+b;if(ya.has(k))continue;ya.add(k);I.push(a,b,c)}
+  const o=new THREE.BufferGeometry();for(const k in A){const B=A[k],z=B.itemSize,T=new B.array.constructor(re.length*z);re.forEach((i,j)=>{for(let q=0;q<z;q++)T[j*z+q]=B.array[i*z+q];const a=ac[j];if(k==='position')for(let q=0;q<3;q++)T[j*3+q]=a[q]/a[6];if(k==='normal'){const l=Math.hypot(a[3],a[4],a[5]);if(l>a[6]*.25)for(let q=0;q<3;q++)T[j*3+q]=a[3+q]/l}});o.setAttribute(k,new THREE.BufferAttribute(T,z,B.normalized))}
+  o.setIndex(new THREE.BufferAttribute(re.length>65535?new Uint32Array(I):new Uint16Array(I),1));o.boundingSphere=g.boundingSphere;return o}
+function huesosDe(m){const h=m.g.children.filter(o=>o.isBone);return[...h,m.bike,m.ub,...m.wheels,...m.pies]}
+function solProto(kind,deep,n){const k=kind+'_'+deep+'_'+n%6;if(SOLDA.has(k))return SOLDA.get(k);
+  const sv=skinI;skinI=n%6;const m=makeRider(SLOT[0],{skin:SLOT[1],frame:SLOT[2],helmet:SLOT[3],bike:kind,deep,pat:0});skinI=sv;m.g.updateMatrixWorld(true);
+  const B=huesosDe(m),P=[],N=[],C=[],U=[],SI=[],SW=[],SL=[],MK=[],I=[],cs=SLOT.map(h=>C_(h)),dif=(a,b)=>Math.abs(a.r-b.r)+Math.abs(a.g-b.g)+Math.abs(a.b-b.b)<.002,c=new THREE.Color();
+  m.g.traverse(o=>{if(!o.isMesh)return;const g=o.geometry,A=g.attributes,mt=o.material,b0=P.length/3,bi=o.isSkinnedMesh?-1:B.indexOf(m.pies.includes(o)?o:o.parent),mp=o.material===m.mJ,q=mt===MATV.luz;if(bi<0&&!o.isSkinnedMesh)console.warn('pieza sin hueso');
+    for(let i=0;i<A.position.count;i++){P.push(A.position.getX(i),A.position.getY(i),A.position.getZ(i));N.push(A.normal.getX(i),A.normal.getY(i),A.normal.getZ(i));A.uv?U.push(A.uv.getX(i),A.uv.getY(i)):U.push(0,0);
+      c.copy(mt.color);if(mt.vertexColors&&A.color){c.r*=A.color.getX(i);c.g*=A.color.getY(i);c.b*=A.color.getZ(i)}const s=mp?-1:cs.findIndex(x=>dif(x,c));SL.push(s+1);C.push(c.r*255,c.g*255,c.b*255);MK.push(mp?255:0,mt.roughness*255,mt.metalness*255,q?255:0);
+      if(bi<0){SI.push(A.skinIndex.getX(i),A.skinIndex.getY(i),0,0);SW.push(A.skinWeight.getX(i)*255,A.skinWeight.getY(i)*255,0,0)}else{SI.push(bi,0,0,0);SW.push(255,0,0,0)}}
+    if(g.index)for(const v of g.index.array)I.push(v+b0);else for(let i=0;i<A.position.count;i++)I.push(i+b0)});
+  const g=new THREE.BufferGeometry(),a=(k,T,d,z,nm)=>g.setAttribute(k,new THREE.BufferAttribute(new T(d.map?d:[...d]),z,nm));
+  a('position',Float32Array,P,3);a('normal',Float32Array,N,3);a('uv',Float32Array,U,2);a('color',Uint8Array,C.map(Math.round),3,true);a('mk',Uint8Array,MK.map(Math.round),4,true);a('slot',Uint8Array,SL,1);a('skinIndex',Uint8Array,SI,4);a('skinWeight',Uint8Array,SW.map(Math.round),4,true);
+  g.setIndex(new THREE.BufferAttribute(P.length/3>65535?new Uint32Array(I):new Uint16Array(I),1));g.boundingSphere=new THREE.Sphere(V(0,.85,0),1.25);
+  const r={hi:g,md:agrupa(g,.02),lo:agrupa(g,.045)};SOLDA.set(k,r);return r}
+function solMat(map,pal){const m=conDef(new THREE.MeshStandardMaterial({vertexColors:true,map,side:THREE.DoubleSide,roughness:1,metalness:1}),'MOVIL');const u={value:pal.map(c=>C_(c))};
+  m.customProgramCacheKey=()=>'soldado';m.onBeforeCompile=s=>{s.uniforms.pal=u;s.uniforms.uLuz=MLUZ;
+    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 mk;attribute float slot;uniform vec3 pal[4];varying vec4 vMk;').replace('#include <color_vertex>','#include <color_vertex>\nif(slot>.5)vColor=pal[int(slot-.5)];vMk=mk;');
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec4 vMk;uniform float uLuz;').replace('#include <map_fragment>','if(vMk.x>.5)diffuseColor.rgb*=toL(texture2D(map,vUv).rgb);').replace('#include <roughnessmap_fragment>','float roughnessFactor=vMk.y;').replace('#include <metalnessmap_fragment>','float metalnessFactor=vMk.z;').replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=vMk.w*vec3(1.,.02,.01)*pow(uLuz,2.2);')};return m}
+// un rival: el esqueleto de siempre, dibujado con la malla soldada
+function makeBot(jersey,opt){const n=skinI,m=makeRider(jersey,opt),pr=solProto(m.kind,opt.deep||.03,n),B=huesosDe(m),mt=solMat(m.mJ.map,[jersey,...m.pal]);
+  const inv=B.map((_,i)=>i<8?new THREE.Matrix4().makeTranslation(0,i%2?-(i<4?.445:.285):0,0):new THREE.Matrix4()),fuera=[];
+  m.g.traverse(o=>{if(o.isMesh){if(m.pies.includes(o))o.visible=false;else fuera.push(o)}});for(const o of fuera)o.parent.remove(o);
+  const sm=new THREE.SkinnedMesh(pr.hi,mt),sk=new THREE.Skeleton(B,inv);sm.bind(sk,new THREE.Matrix4());sm.castShadow=sm.receiveShadow=true;sm.frustumCulled=true;m.g.add(sm);
+  m.sol=sm;m.pr=pr;m.comp=null;m.mJ={dispose(){mt.dispose();sk.dispose()}};return m}
 // gestos: de pie en las rampas duras y a ratos, agachado en las bajadas rápidas
 function ridePose(m,crank,g,v,P,cad,dt,t){
   const c=(t+m.seed)%52,want=g>.045&&(c<9||(g>.08&&c<20))||P>480&&v>3?1:0,k=1-Math.exp(-dt*3);m.st+=((v>1.5?want:0)-m.st)*k;m.tk+=((v>11.5&&g<-.02?1:0)-m.tk)*k;m.pose(crank,m.st,m.tk)}
@@ -2460,7 +2494,7 @@ let bots=[];
 function parseWatts(s){return String(s||'').split(/[,;\s]+/).map(Number).filter(w=>w>=50&&w<=600).slice(0,8)}
 function labelSprite(){
   const c=document.createElement('canvas');c.width=256;c.height=64;
-  const t=new THREE.CanvasTexture(c);t.premultiplyAlpha=true;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthWrite:false,premultipliedAlpha:true,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneMinusSrcAlphaFactor}));
+  const t=new THREE.CanvasTexture(c);t.generateMipmaps=false;t.minFilter=THREE.LinearFilter;t.premultiplyAlpha=true;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthWrite:false,premultipliedAlpha:true,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneMinusSrcAlphaFactor}));
   s.scale.set(2.4,.6,1);s.position.set(0,2.25,0);s.userData={c,t};return s;
 }
 function drawLabel(b){
@@ -2485,7 +2519,7 @@ function makeBots(){
   const lanes=[.5,1.1,2.2,2.8,.8].filter(l=>Math.abs(l-set.lane)>.5); // todos por la derecha; los de frente van por la izquierda
   let fixedI=0,otherI=0;
   defs.forEach((d,i)=>{
-    const col=d.type==='grupo'?0x00a3b4:BOT_COLS[i%BOT_COLS.length],m=makeRider(col,{deep:[0,.045,.065][Math.floor(rnd()*3)]});scene.add(m.g);
+    const col=d.type==='grupo'?0x00a3b4:BOT_COLS[i%BOT_COLS.length],m=makeBot(col,{deep:[0,.045,.065][Math.floor(rnd()*3)]});scene.add(m.g);
     let d0=0,delay=0;
     if(d.type==='pelo'){d0=Math.max(0,d.d0-Math.floor(d.j/2)*2.0);delay=d.delay}
     else if(d.type==='grupo'){d0=12+d.k*2.5}
@@ -2616,7 +2650,7 @@ function trUnit(d,ahead){
   // los que aparecen detrás son más fuertes que tú (te adelantan); los de delante, más flojos (los alcanzas)
   const myWkg=Math.max(1.5,(S.pDisp||S.sim||150)/set.rider),wkg=Math.max(1.5,Math.min(5,myWkg*(ahead?.55+trR()*.3:1.18+trR()*.35)));
   const kg=62+trR()*16,base=kind>=10?.35+trR()*.4:trR()<.5?.5:1.5,ms=[];
-  for(let j=0;j<n;j++){const col=BOT_COLS[Math.floor(trR()*BOT_COLS.length)],m=makeRider(col,{deep:[0,.045,.065][Math.floor(trR()*3)]});scene.add(m.g);
+  for(let j=0;j<n;j++){const col=BOT_COLS[Math.floor(trR()*BOT_COLS.length)],m=makeBot(col,{deep:[0,.045,.065][Math.floor(trR()*3)]});scene.add(m.g);
     const row=n===1?0:Math.floor(j/2),side=n===1?0:(j%2?1:0);
     ms.push({m,col,row,lane:n===1?.3+trR()*2.3:base+side*.95,dl:(trR()-.5)*.25,crank:trR()*6})}
   TRF.push({d,v:Math.max(4,S.v||7),P:wkg*kg,kg,ms,n});
@@ -2638,7 +2672,7 @@ let ONC=[];const oncR=rng(99);
 function oncClear(){ONC.forEach(o=>{scene.remove(o.m.g);o.m.mJ.dispose()});ONC=[]}
 function oncAdd(d){
   const r=oncR(),n=r<.5?1:r<.75?2:r<.93?3+Math.floor(oncR()*3):8+Math.floor(oncR()*7),base=6.5+oncR()*3.5;
-  for(let j=0;j<n;j++){const col=BOT_COLS[Math.floor(oncR()*BOT_COLS.length)],m=makeRider(col,{deep:[0,.045][Math.floor(oncR()*2)]});scene.add(m.g);
+  for(let j=0;j<n;j++){const col=BOT_COLS[Math.floor(oncR()*BOT_COLS.length)],m=makeBot(col,{deep:[0,.045][Math.floor(oncR()*2)]});scene.add(m.g);
     ONC.push({d:d+Math.floor(j/2)*1.9,col,m,lane:n===1?-(2.0+oncR()*.9):-(j%2?2.75:1.85),base,v:8,crank:oncR()*6})}
 }
 function oncTick(dt){
@@ -2705,6 +2739,7 @@ const camPos=new THREE.Vector3(),camLook=new THREE.Vector3();let camInit=false,g
 const CAMS=[[7,2.6,0],[3.2,1.5,3.4],[20,11,0],[0,1.55,0]];
 // se inclina en las curvas según la velocidad, como en la carretera
 function placeRider(r,d,lane,v){const p=at(route,d),q=at(route,Math.min(route.total,d+5)),w=at(route,Math.max(0,d-3)),tn=w.hx*q.hz-w.hz*q.hx,now=performance.now(),sp=r._d!=null&&now>r._t?Math.min(25,Math.abs(d-r._d)/((now-r._t)/1000)):0;
+  if(r.sol){const a=Math.abs(d-S.dist),G=a<13?r.pr.hi:a<(Q.lv>1?55:38)?r.pr.md:r.pr.lo;if(r.sol.geometry!==G)r.sol.geometry=G;r.sol.castShadow=a<40}
   if(r.comp){const f=Math.abs(d-S.dist)>48;if(f!==r._far){r._far=f;r.comp.visible=!f;r.g.traverse(o=>{if(o.isMesh)o.castShadow=!f})}}
   if(r._t==null||now-r._t>30){r._v=r._v==null?sp:r._v+(sp-r._v)*.2;r._d=d;r._t=now}const ln=Math.max(-.5,Math.min(.5,Math.atan((r._v||0)**2*tn/8/9.81)*.85));r._l=(r._l||0)+(ln-(r._l||0))*.12;
   r.g.position.set(p.x-p.hz*lane,p.e+.12,p.z+p.hx*lane);r.g.rotation.set(-Math.atan(p.g),Math.atan2(p.hx,p.hz),r._l,'YXZ');return p}
@@ -2748,7 +2783,7 @@ function updateScene(dt){
     SOLX.set(-SUND.z,0,SUND.x).normalize();SOLY.crossVectors(SUND,SOLX);const px=144/sun.shadow.mapSize.x,a=c.dot(SOLX),b=c.dot(SOLY);c.addScaledVector(SOLX,Math.round(a/px)*px-a).addScaledVector(SOLY,Math.round(b/px)*px-b);
     sun.target.position.copy(c);sun.position.copy(c).addScaledVector(SUND,200)}
   {const k=route&&route.vw?1.7:1;sky.scale.setScalar(k);clouds.scale.setScalar(k)}if(VWX.on&&route&&route.vw)VWX.on(performance.now());
-  if(skyR){skyR.position.copy(cam.position);skyR.scale.setScalar(cam.far*.96/4000)}pastoTick(now);PIPE.dt=dt;if(MATV.luz)MATV.luz.emissiveIntensity=(now%900<520?1:.3)*(2.4+NOCHE.value*.9);
+  if(skyR){skyR.position.copy(cam.position);skyR.scale.setScalar(cam.far*.96/4000)}pastoTick(now);PIPE.dt=dt;if(MATV.luz)MATV.luz.emissiveIntensity=MLUZ.value=(now%900<520?1:.3)*(2.4+NOCHE.value*.9);
   sky.position.copy(cam.position);clouds.position.copy(cam.position);
 }
 
@@ -2764,7 +2799,7 @@ function drawBases(){
   profY=e=>H-pad-(e-lo)/(hi-lo)*(H-2.4*pad);
   for(let i=0;i<W;i++){const p=at(route,route.total*i/W);x.fillStyle=gradeCol(p.g);x.globalAlpha=.85;x.fillRect(i,profY(p.e),1.2,H-profY(p.e))}
   x.globalAlpha=1;
-  for(const c of route.climbs){const a=c.d0/route.total*W,b=c.d1/route.total*W;x.fillStyle='rgba(255,255,255,.10)';x.fillRect(a,0,b-a,H);x.fillStyle='#ffd166';x.font=`700 ${Math.round(H*.13)}px Barlow,sans-serif`;x.fillText((route.vw?c.name.replace(/ \(.*/,''):c.name.replace('Subida ','S'))+(c.cat?' '+c.cat.replace('Cat. ','C'):''),a+3,H*.4)}
+  for(const c of route.climbs){const a=c.d0/route.total*W,b=c.d1/route.total*W;x.fillStyle='rgba(255,255,255,.10)';x.fillRect(a,0,b-a,H);x.fillStyle='rgba(255,255,255,.3)';for(const t of tramos(c).slice(1))x.fillRect(t.a/route.total*W,H*.2,1,H*.8);x.fillStyle='#ffd166';x.font=`700 ${Math.round(H*.13)}px Barlow,sans-serif`;x.fillText((route.vw?c.name.replace(/ \(.*/,''):c.name.replace('Subida ','S'))+(c.cat?' '+c.cat.replace('Cat. ','C'):''),a+3,H*.4)}
   x.fillStyle='#dfe7e1';x.font=`${Math.round(H*.14)}px Barlow,sans-serif`;
   x.fillText(`${fmt(route.maxE)} m`,8,pad*1.4);x.fillText(`${fmt(route.minE)} m`,8,H-6);
   mapBase=document.createElement('canvas');mapBase.width=map.width;mapBase.height=map.height;
@@ -2925,7 +2960,7 @@ function drawMini3D(p){
   c.addEventListener('wheel',e=>{e.preventDefault();MINI.zoom=Math.max(.3,Math.min(8,MINI.zoom*Math.exp(-e.deltaY*.0015)));miniSave()},{passive:false});
   c.addEventListener('dblclick',e=>{MINI.rot=0;MINI.zoom=1;miniSave()});
 })();
-let listT=0,labT=0;
+let listT=0,labT=0,labI=0;
 function drawList(){
   $('#riders').classList.toggle('hide',!bots.length);
   const near=bots.filter(b=>!b.done&&!b.nolab).map(b=>({b,g:b.d-S.dist})).sort((a,b)=>Math.abs(a.g)-Math.abs(b.g)).slice(0,6).sort((a,b)=>b.g-a.g);
@@ -3394,6 +3429,24 @@ function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){toast
 function routeKey(r=route){return `${Math.round(r.total)}_${r.lat[0].toFixed(4)}_${r.lon[0].toFixed(4)}`}
 function crossT(d0,d1,mark,t1,dt){return t1-dt*(d1-mark)/Math.max(1e-6,d1-d0)}
 
+// mejores tiempos: se apartan con otro nombre, así se pueden recuperar
+function tiempos(a,b){const L=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(a)&&/^(seg|ghost|tr)_/.test(k.slice(a.length)))L.push(k)}
+  for(const k of L){const v=localStorage.getItem(k),n=b+k.slice(a.length);localStorage.removeItem(k);try{localStorage.setItem(n,v)}catch(e){localStorage.setItem(k,v)}}return L.length}
+const tiemposBorrar=()=>tiempos('r3d_','r3d_ap_'),tiemposVolver=()=>tiempos('r3d_ap_','r3d_'),tiemposHay=()=>Object.keys(localStorage).some(k=>/^r3d_ap_(seg|ghost|tr)_/.test(k));
+try{if(!localStorage.getItem('r3d_limpia1')){const n=tiemposBorrar();localStorage.setItem('r3d_limpia1','1');if(n)setTimeout(()=>toast('Mejores tiempos borrados: empiezas de cero.',6000),2500)}}catch(e){}
+/* ---------- tramos de cada puerto (de 1 km más o menos, con su pendiente y su tiempo) ---------- */
+const tramos=c=>tramosDe(route,c);
+function tramosDe(r,c){if(c.tr)return c.tr;const L=c.d1-c.d0,u=L<2500?500:1000,n=Math.max(1,Math.round(L/u));c.tr=[];if(L<1000)return c.tr;
+  for(let i=0;i<n;i++){const a=c.d0+(i*u),b=i===n-1?c.d1:c.d0+(i+1)*u;c.tr.push({a,b,g:(at(r,b).e-at(r,a).e)/(b-a)})}return c.tr}
+const trKey=i=>'r3d_tr_'+routeKey()+'_'+i;
+function trMe(s,d0,d1,dt){const T=tramos(s.c);s.tt=s.tt||[];
+  for(let i=0;i<T.length;i++){if(d0<T[i].b&&d1>=T[i].b){const t=crossT(d0,d1,T[i].b,S.t,dt),ini=i?s.tf&&s.tf[i-1]:s.start;(s.tf=s.tf||[])[i]=t;if(ini==null)continue;
+      const v=t-ini,B=s.tb||(s.tb=lsGet(trKey(s.i))||[]),old=B[i];s.tt[i]={t:v,old};if(old==null||v<old){B[i]=Math.round(v*10)/10;lsSet(trKey(s.i),B)}s.tm={i,until:S.t+9}}}}
+function trHTML(s){const T=tramos(s.c);if(T.length<2)return'';const k=Math.max(0,T.findIndex(t=>S.dist<t.b)),t=T[k],ini=k?s.tf&&s.tf[k-1]:s.start,v=s.tm&&S.t<s.tm.until?s.tm:null,r=v&&s.tt[v.i];
+  return `<div class="trs">${T.map((q,i)=>`<i style="flex:${(q.b-q.a)|0};background:${gradeCol(q.g)};opacity:${i<k?.35:1}"${i===k?' class="on"':''}></i>`).join('')}</div>`+
+   (r?`<span class="${r.old==null||r.t<=r.old?'gd':'bd'}">Tramo ${v.i+1}: ${tfmt(r.t)}${r.old==null?'':r.t<=r.old?` · mejor por ${tfmt(r.old-r.t)}`:` · +${tfmt(r.t-r.old)}`}</span>`:'')+
+   `<span><b class="tn">Tramo ${k+1} de ${T.length} · ${fmt(t.g*100,1)} %</b></span><span>quedan ${fmtD(t.b-S.dist)}${ini!=null?` · ${tfmt(S.t-ini)}`:''}${T[k+1]?` · luego ${fmt(T[k+1].g*100,1)} %`:' · último'}</span>`}
+function trTabla(s){const T=tramos(s.c);if(T.length<2||!s.tt)return'';return `<table class="trt">`+T.map((q,i)=>{const r=s.tt[i];return `<tr><td><i style="background:${gradeCol(q.g)}"></i>${i+1}</td><td>${fmt((q.b-q.a)/1000,1)} km</td><td>${fmt(q.g*100,1)} %</td><td><b>${r?tfmt(r.t):'–'}</b></td><td>${r?(r.old==null?'':r.t<=r.old?'mejor':'+'+tfmt(r.t-r.old)):''}</td></tr>`}).join('')+`</table>`}
 /* ---------- segmentos (subidas cronometradas) ---------- */
 const SEG={list:[],flash:null};
 const segKey=i=>'r3d_seg_'+routeKey()+'_'+i;
@@ -3401,6 +3454,7 @@ function segReset(){SEG.flash=null;SEG.list=route?route.climbs.map((c,i)=>({c,i,
 function segMe(d0,d1,dt){
   for(const s of SEG.list){const c=s.c;
     if(s.start==null&&d0<=c.d0&&d1>c.d0){s.start=crossT(d0,d1,c.d0,S.t,dt);s.splits=[]}
+    if(s.done==null)trMe(s,d0,d1,dt);
     if(s.start!=null&&s.done==null){
       while(c.d0+(s.splits.length+1)*50<=Math.min(d1,c.d1)){const mk=c.d0+(s.splits.length+1)*50;s.splits.push(crossT(d0,d1,mk,S.t,dt)-s.start)}
       if(d0<c.d1&&d1>=c.d1){s.done=crossT(d0,d1,c.d1,S.t,dt)-s.start;segFinish(s)}
@@ -3429,18 +3483,18 @@ function segPanel(){
   const el=$('#seg');let h='';
   if(SEG.flash&&S.t<SEG.flash.until){const s=SEG.flash.s;
     h=`<b>${esc(s.c.name)} · ${tfmt(s.done)}</b><span class="${s.isPB?'gd':''}">${s.isPB?(s.prevPB?`¡Nueva mejor marca! (antes ${tfmt(s.prevPB)})`:'Primera marca guardada'):`Tu mejor marca: ${tfmt(s.prevPB)}`}</span><span class="kom">${s.rank===1?'De momento eres el más rápido (KOM provisional)':`De momento ${s.rank}.º de ${s.of} · KOM: ${esc(s.kom.n)} ${tfmt(s.kom.t)}`}</span>`}
-  else{const cur=SEG.list.find(s=>s.start!=null&&s.done==null);
+  else{const cur=SEG.list.find(s=>s.start!=null&&s.done==null&&S.dist<s.c.d1);
     if(cur){const c=cur.c;let dl='';
       if(cur.pb&&cur.pb.splits&&cur.splits.length){const k=cur.splits.length-1;if(cur.pb.splits[k]!=null){const dd=cur.splits[k]-cur.pb.splits[k];dl=`<span class="${dd<=0?'gd':'bd'}">${dd<=0?'−':'+'}${tfmt(Math.abs(dd))} respecto a tu mejor marca</span>`}}
-      h=`<b>${esc(c.name)} · ${tfmt(S.t-cur.start)}</b><span>faltan ${fmtD(c.d1-S.dist)} · ${fmt(c.avg*100,1)} % de media</span>${dl}`}
+      h=`<b>${esc(c.name)} · ${tfmt(S.t-cur.start)}</b><span>faltan ${fmtD(c.d1-S.dist)} · ${fmt(c.avg*100,1)} % de media</span>${dl}${trHTML(cur)}`}
     else{const nx=SEG.list.find(s=>s.start==null&&s.c.d0>=S.dist&&s.c.d0-S.dist<1500);
-      if(nx){const c=nx.c;h=`<b>Segmento en ${fmtD(c.d0-S.dist)}</b><span>${esc(c.name)}${c.cat?' · '+c.cat:''}: ${fmt(c.len/1000,1)} km al ${fmt(c.avg*100,1)} % (máx. ${fmt(c.max*100,0)} %)</span>${nx.pb?`<span>Tu mejor marca: ${tfmt(nx.pb.t)}</span>`:''}`}}}
+      if(nx){const c=nx.c;h=`<b>Segmento en ${fmtD(c.d0-S.dist)}</b><span>${esc(c.name)}${c.cat?' · '+c.cat:''}: ${fmt(c.len/1000,1)} km al ${fmt(c.avg*100,1)} % (máx. ${fmt(c.max*100,0)} %)${tramos(c).length>1?` · ${tramos(c).length} tramos`:''}</span>${nx.pb?`<span>Tu mejor marca: ${tfmt(nx.pb.t)}</span>`:''}`}}}
   el.innerHTML=h;el.classList.toggle('hide',!h||!S.run&&!SEG.flash);
 }
 function segSummaryHTML(){
-  const done=SEG.list.filter(s=>s.done!=null);if(!done.length)return '';
+  const done=SEG.list.filter(s=>s.done!=null),med=SEG.list.filter(s=>s.done==null&&s.tt&&s.tt.some(Boolean)).map(s=>`<div class="stv" style="margin:6px 0"><b>${esc(s.c.name)}</b> · sin acabar${trTabla(s)}</div>`).join('');if(!done.length)return med?'<h3>Segmentos</h3>'+med:'';
   done.forEach(segRank);
-  return `<h3>Segmentos</h3>`+done.map(s=>`<div class="stv${s.isPB?' ok':''}" style="margin:6px 0"><b>${esc(s.c.name)}</b>${s.c.cat?' · '+s.c.cat:''} · ${fmt(s.c.len/1000,1)} km al ${fmt(s.c.avg*100,1)} % — <b>${tfmt(s.done)}</b>${s.isPB?' · mejor marca':s.prevPB?` · tu mejor: ${tfmt(s.prevPB)}`:''} · ${s.rank===1?'<b>KOM</b>':`${s.rank}.º de ${s.of} (KOM: ${esc(s.kom.n)} ${tfmt(s.kom.t)})`}</div>`).join('');
+  return `<h3>Segmentos</h3>`+done.map(s=>`<div class="stv${s.isPB?' ok':''}" style="margin:6px 0"><b>${esc(s.c.name)}</b>${s.c.cat?' · '+s.c.cat:''} · ${fmt(s.c.len/1000,1)} km al ${fmt(s.c.avg*100,1)} % — <b>${tfmt(s.done)}</b>${s.isPB?' · mejor marca':s.prevPB?` · tu mejor: ${tfmt(s.prevPB)}`:''} · ${s.rank===1?'<b>KOM</b>':`${s.rank}.º de ${s.of} (KOM: ${esc(s.kom.n)} ${tfmt(s.kom.t)})`}${trTabla(s)}</div>`).join('')+med;
 }
 
 /* ---------- fantasma de tu mejor tiempo ---------- */
@@ -3701,6 +3755,7 @@ function histTools(ext){
   const t=lsGet('r3d_extT');
   return `<div class="stv" style="margin:6px 0 10px"><b>Historial de Strava</b> <small class="note">${ext.length?`${ext.length} salidas en bici de los últimos 200 días importadas${t?' · '+new Date(t).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short'}):''}`:'Importa tus salidas de los últimos 200 días para que la forma física sea real desde hoy.'}</small>
   <div class="row"><button id="hImp">${ext.length?'Actualizar desde Strava':'Importar de Strava'}</button><button id="hExp">Exportar copia</button><label class="btnl" for="hFile" style="background:rgba(255,255,255,.08);border-color:var(--line);font-weight:400">Importar copia</label><input type="file" id="hFile" class="vh" accept=".json,application/json"></div>
+  <div class="row"><button id="hBt">Borrar mejores tiempos</button>${tiemposHay()?'<button id="hRt">Recuperar los borrados</button>':''}</div>
   <small class="note">La copia lleva tus rutas, salidas, mejores marcas y fantasmas. Expórtala en un aparato e impórtala en el otro (por AirDrop o iCloud) para tener lo mismo en el iPad y en el Mac. No lleva tus claves de Strava.</small></div>`;
 }
 function bindHistTools(){
@@ -3708,6 +3763,8 @@ function bindHistTools(){
     try{const n=await importStrava();toast(`Importadas ${n} salidas en bici de Strava.`,6000);libRender();planRender()}
     catch(e){b.disabled=false;b.textContent='Importar de Strava';if(e.reauth){$('#libBody').insertAdjacentHTML('afterbegin','<p class="err">Para leer tus actividades, Strava necesita un permiso más. <button class="pri" id="reAuth2">Volver a autorizar Strava</button></p>');$('#reAuth2').onclick=authorize}else toast('No se pudo importar: '+e.message,7000)}};
   $('#hExp').onclick=exportBackup;
+  $('#hBt').onclick=()=>{const b=$('#hBt');if(!b.dataset.ok){b.dataset.ok=1;b.textContent='¿Seguro? Toca otra vez';return}tiemposBorrar();segReset();ghostLoad();toast('Mejores tiempos borrados.');libRender()};
+  if($('#hRt'))$('#hRt').onclick=()=>{tiemposVolver();segReset();ghostLoad();toast('Tiempos recuperados.');libRender()};
   $('#hFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const r=await importBackup(await f.text());toast(`Copia importada: ${r.routes} rutas, ${r.rides} salidas nuevas, ${r.pbs} mejores marcas.`,7000);libRender();planRender()}catch(err){toast('No se pudo importar la copia: '+err.message,7000)}};
 }
 const isBike=a=>{const t=a.sport_type||a.type||'';return /(^|Virtual|Gravel|MountainBike)Ride$/.test(t)&&!/^E/.test(t)};
@@ -4483,10 +4540,10 @@ function draw2D(dt){
 /* ---------- calidad automática ---------- */
 // primero nitidez: al bajar de nivel se quitan efectos y distancia, no definición
 const DPR=Math.min(devicePixelRatio||1,2);
-const QL=[{pr:Math.min(DPR,1.35),min:1.1,sm:1536,far:1100,far3:1500,bots:150,labels:false},{pr:Math.min(DPR,1.6),min:1.2,sm:2048,far:1700,far3:2400,bots:300,labels:true},{pr:Math.min(DPR,1.6),min:1.25,sm:2048,far:2500,far3:4800,bots:500,labels:true},{pr:DPR,min:1.4,sm:3072,far:3400,far3:6800,bots:700,labels:true}];
+const QL=[{pr:Math.min(DPR,1.6),sm:1536,far:1100,far3:1500,bots:150,labels:false},{pr:Math.min(DPR,1.6),sm:2048,far:1700,far3:2400,bots:300,labels:true},{pr:Math.min(DPR,1.6),sm:2048,far:2500,far3:4800,bots:500,labels:true},{pr:DPR,sm:3072,far:3400,far3:6800,bots:700,labels:true}];
 const farV=()=>MODE2D?Q.far:route&&route.vw?Math.min(6500,(Q.far3||Q.far)*2):(Q.far3||Q.far);
 // versión: se ve en la pantalla de inicio y avisa si el navegador ha guardado una antigua
-const VER='30-12-2026 11:38';
+const VER='30-12-2026 12:06';
 {const v=$('#verTxt');if(v)v.textContent='Versión '+VER+' · vista '+(MODE2D?'ligera (sin 3D)':'3D');
 if(/github\.io$/.test(location.hostname))setTimeout(async()=>{try{const t=await(await fetch(location.pathname+'?n='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const VER='([^'@]+)'/);if(m&&m[1]!==VER&&v){v.innerHTML='Tienes la versión '+VER+' y ya hay una nueva ('+esc(m[1])+'). ';const b=document.createElement('button');b.className='pri';b.textContent='Actualizar';b.onclick=()=>location.replace(location.pathname+'?v='+Date.now());v.append(b)}}catch(e){}},1500)}
 const QN=['mínima','baja','media','alta'];
@@ -4501,7 +4558,7 @@ function setQuality(lv){
 // si la tablet corta los gráficos por falta de memoria: se guarda la salida y se vuelve con menos calidad
 if(renderer){renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();try{liveSave()}catch(_){}toast('La tablet ha cortado los gráficos un momento. La salida sigue y está guardada.',6000)});
   renderer.domElement.addEventListener('webglcontextrestored',()=>setTimeout(()=>{PIPE.w=0;PIPE.first=true;Q.mal=Q.lv;Q.malT=performance.now();if(set.quality==='auto')setQuality(Q.lv-1);applyAmb()},50))}
-setQuality(set.quality==='auto'?(()=>{try{return +(localStorage.getItem('r3d_nivel3')??1)}catch(e){return 2}})():+set.quality);applyAmb();setInterval(()=>{if(!set.tod||set.tod==='auto')applyAmb()},600000);
+setQuality(set.quality==='auto'?(()=>{try{return +(localStorage.getItem('r3d_nivel3')||1)}catch(e){return 2}})():+set.quality);applyAmb();setInterval(()=>{if(!set.tod||set.tod==='auto')applyAmb()},600000);
 if(MODE2D)setTimeout(()=>toast('Vista ligera: este ordenador no tiene 3D por tarjeta gráfica, así que uso una vista más sencilla que va fluida.',7000),800);
 let fpsR=null,fpsG=0,lentos=0;const FPSL={s:0,n:0,min:999};
 let fpsN=0,fpsT=performance.now(),fpsNow=0,goodSince=0,diagT=0;
@@ -4512,10 +4569,8 @@ function fpsTick(now){
     if(route!==fpsR){fpsR=route;fpsG=now+8000;lentos=0}
     if(now<fpsG){goodSince=now;return}
     if(S.run){FPSL.s+=fpsNow;FPSL.n++;FPSL.min=Math.min(FPSL.min,fpsNow);if(FPSL.n%15===0)try{localStorage.setItem('r3d_nivel3',Q.lv);localStorage.setItem('r3d_fps',JSON.stringify({pr:Q.pr,m:Math.round(FPSL.s/FPSL.n),min:Math.round(FPSL.min),q:Q.lv}))}catch(e){}}
-    // primero afina la resolución poco a poco (sin llegar a verse borroso) y solo después cambia de nivel
-    if(renderer){const mn=Math.min(DPR,Q.min),mx=QL[Q.lv].pr;let q=Q.pr;if(fpsNow<38&&q>mn)q=Math.max(mn,q-.1);else if(fpsNow>52&&q<mx&&now-(Q.prT||0)>12000)q=Math.min(mx,q+.1);if(Math.abs(q-Q.pr)>.01){Q.pr=+q.toFixed(2);Q.prT=now;renderer.setPixelRatio(Q.pr);PIPE.first=true;lentos=0;return}}
     lentos=fpsNow<(Q.lv<=1?24:Q.lv===2?33:42)?lentos+1:0;
-    if(lentos>=3&&Q.lv>0){lentos=0;Q.mal=Q.lv;Q.malT=now;setQuality(Q.lv-1);goodSince=now}
+    if(lentos>=3&&Q.lv>1){lentos=0;Q.mal=Q.lv;Q.malT=now;setQuality(Q.lv-1);goodSince=now}
     else if(fpsNow>55){if(!goodSince)goodSince=now;else if(now-goodSince>20000&&Q.lv<3&&(Q.lv+1<(Q.mal??9)||now-Q.malT>600000)){setQuality(Q.lv+1);goodSince=now}}
     else goodSince=now;
   }
@@ -4541,7 +4596,7 @@ function frame(now){
   if(!MODE2D&&(now-cullT>400||now-cullT>60&&cam.quaternion.angleTo(cullQ)>.12)){cullT=now;cullQ.copy(cam.quaternion);cullTrees()}
   if(now-hudT>100){hudT=now;drawHud(now);sendGrade(now);if(S.run&&now-liveT>30000){liveT=now;liveSave()}}
   if(now-listT>500){listT=now;drawList()}
-  if(now-labT>1000){labT=now;bots.forEach(b=>{if(b.m.g.visible&&b.lab.visible)drawLabel(b)})}
+  if(now-labT>90&&bots.length){labT=now;const b=bots[labI=(labI+1)%bots.length];if(b.m.g.visible&&b.lab.visible)drawLabel(b)}
   if(renderer)finalRender();
 }
 window.__rodillo={get R3(){return renderer},get T(){return terrain},PIPE,Q,get ROAM(){return ROAM},get TRF(){return TRF},uTurn,lapDone,get ONC(){return ONC},me:()=>me,get scene(){return scene},rideFit,b64,rideImage,sendGrade,props:()=>props2,clickMsg,liveSave,zwoToText,loadHTML,WK,GEARS,get BT(){return BT},S,set,ST,get route(){return route},get bots(){return bots},loadRoute,demoGPX,start,physics,updateScene,tcx,at,finish,uploadStrava,stravaStatus};
