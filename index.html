@@ -73,7 +73,7 @@ a{color:#ffb199}
 #ovVW{z-index:70}.card.vwbox{width:min(1040px,100%)}
 #vwList{display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:12px;margin-top:14px}
 .vwc{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;height:auto;text-align:left;padding:10px;border-radius:14px;white-space:normal;align-items:start}
-.vwc>canvas{width:150px;height:115px;border-radius:9px}.vwt{display:block;min-width:0}.vwt b{display:block;font:800 21px/1.1 "Barlow Condensed",sans-serif}
+.vwc>canvas{width:150px;height:115px;border-radius:9px}.vwt{display:block;min-width:0}.vwm{display:block;font-style:normal;font-size:13px;font-weight:600;color:#ffd166}.vwt b{display:block;font:800 21px/1.1 "Barlow Condensed",sans-serif}
 .vwt em{font-style:normal;font-size:13px;color:var(--acc)}.vwt small{display:block;color:var(--mute);font-size:13px;line-height:1.35;font-weight:500;margin:2px 0 6px}.vwp{width:100%;height:34px;display:block;margin-bottom:5px}.vwt .num{font-size:14px}
 @media(max-width:620px){.modes{grid-template-columns:1fr}#vwList{grid-template-columns:minmax(0,1fr)}.vwc{grid-template-columns:110px minmax(0,1fr)}.vwc>canvas{width:110px;height:84px}}
 #top #bTrainer,#top #bHr,#top #bClick{display:none!important} /* se conecta desde el panel de la ruta (Conectar todo) */
@@ -123,7 +123,7 @@ a{color:#ffb199}
 #puw{position:fixed;left:10px;bottom:282px;max-width:250px;display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid #ffd166;border-radius:12px;padding:6px 8px 6px 12px}
 #puw div{display:flex;flex-direction:column}#puw small{font-size:12px;color:var(--mute)}#puw b{font:800 20px "Barlow Condensed",sans-serif;color:#ffd166}
 #keys{position:fixed;left:10px;bottom:116px;background:var(--panel);border-radius:10px;padding:6px 10px;color:var(--mute);font-size:13px}
-#jx{position:fixed;top:146px;left:50%;transform:translateX(-50%);background:var(--panel);border-radius:12px;padding:6px 10px;display:flex;flex-direction:column;align-items:center;gap:4px;z-index:6}#jx small{color:var(--mute);font-size:13px}#jxB{display:flex;gap:6px}#jxB button{min-height:44px;padding:4px 12px;font:700 16px Barlow,sans-serif;display:flex;flex-direction:column;align-items:center;max-width:170px}#jxB button i{font-style:normal;font-size:22px;line-height:1}#jxB button span{font-size:11px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}#jxB button.on{background:var(--acc);color:#fff}#jxB button.on span{color:#fff}
+#mid:has(#seg:not(.hide))~#jx{top:222px!important}#jx{position:fixed;top:146px;left:50%;transform:translateX(-50%);background:var(--panel);border-radius:12px;padding:6px 10px;display:flex;flex-direction:column;align-items:center;gap:4px;z-index:6}#jx small{color:var(--mute);font-size:13px}#jxB{display:flex;gap:6px}#jxB button{min-height:44px;padding:4px 12px;font:700 16px Barlow,sans-serif;display:flex;flex-direction:column;align-items:center;max-width:170px}#jxB button i{font-style:normal;font-size:22px;line-height:1}#jxB button span{font-size:11px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}#jxB button.on{background:var(--acc);color:#fff}#jxB button.on span{color:#fff}
 #seg{position:fixed;top:146px;left:50%;transform:translateX(-50%);background:var(--panel);border-radius:12px;padding:8px 14px;text-align:center;display:flex;flex-direction:column;gap:2px;min-width:240px;max-width:90vw}
 #seg b{font:800 20px "Barlow Condensed",sans-serif}#seg span{font-size:14px;color:var(--mute)}#seg .gd{color:var(--ok);font-weight:600}#seg .bd{color:#ff8a6b;font-weight:600}#seg .trs{display:flex;gap:3px;height:9px;margin:5px 0 3px}#seg .trs i{border-radius:3px}#seg .trs i.on{outline:2px solid #fff}#seg .tn{font:700 17px 'Barlow Condensed',sans-serif;color:#fff}.trt{width:100%;margin-top:6px;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.trt td{padding:3px 4px;border-top:1px solid rgba(255,255,255,.1)}.trt i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}#seg .kom{color:#ffd166;font-weight:700}
 #wk{position:fixed;right:10px;bottom:116px;width:300px;background:var(--panel);border-radius:14px;padding:10px 12px}
@@ -234,7 +234,7 @@ code{background:#0b1410;padding:1px 5px;border-radius:5px}
     <h1>Pedalea tus rutas en <b>3D</b></h1>
     <p>Elige por dónde quieres rodar hoy.</p>
     <p class="note" id="verTxt" style="margin:0 0 8px"></p>
-    <div class="modes"><button id="mStr"><b>Ruta de Strava</b><small>Tus rutas reales, con su relieve y sus pueblos</small></button><button id="mVW"><b>Mundo virtual</b><small>Una isla con nueve etapas, puertos como Rates, Bèrnia o Tudons, y rodada libre</small></button></div>
+    <div class="modes"><button id="mStr"><b>Ruta de Strava</b><small>Tus rutas reales, con su relieve y sus pueblos</small></button><button id="mVW"><b>Mundo virtual</b><small>Una isla con catorce etapas, puertos como Rates, Bèrnia o Tudons, y rodada libre</small></button></div>
     <div id="drop">Otras opciones, o suelta aquí un archivo GPX, TCX o FIT
       <div class="row" style="justify-content:center"><label class="pri btnl" for="file">Elegir archivo</label><button id="bLib">Mis rutas guardadas</button><button id="bDemo">Probar con ruta de ejemplo</button><button id="bMk">Crear ruta</button><button id="bRoam">Rodada libre</button><button id="mShop">Tienda de bicis</button></div>
       <div id="recov" class="stv hide" style="margin-top:12px"></div>
@@ -734,15 +734,20 @@ const VW=(()=>{
     return net={R,vil,cru,lav,top:fin('volcan'),trates:fin('rates'),tbernia:fin('bernia'),ttudons:fin('tudons'),puerto:at('puerto').p,fus:F0.p,este:at('este').p,cala:C0.p,norte:at('norte').p,drag:D0.p,oeste:at('oeste').p}}
   const ST=[
     {id:'vinas',n:'La Fustera y la Lavanda',d:'La Fustera con sus curvas reales desde la costa. Después, meseta de lavanda y vuelta por Villaverde.',s:['surA','fus','-vin1','-v2','-v1'],k:'fus'},
+    {id:'vinas2',n:'La Fustera · otra vertiente',d:'La Fustera desde el Cabo Este, entre lavanda. Después, bajada por sus curvas reales y vuelta por la costa.',s:['-vin2','-fus','surB'],k:'vin2'},
     {id:'rates',n:'Coll de Rates',d:'La subida desde Parcent, curva a curva, entre pinos y encinas. Vuelta junto al mar.',s:['v1','rates','ratesb','so'],k:'rates'},
+    {id:'rates2',n:'Coll de Rates · otra vertiente',d:'Rates por la cara oeste, subiendo desde el mar. Bajada hacia Parcent por sus curvas reales.',s:['-so','-ratesb','-rates','-v1'],k:'ratesb'},
     {id:'bernia',n:'Alt de Bèrnia',d:'La subida desde Xaló, curva a curva, con su descanso en el medio y vuelta entre lavanda.',s:['levA','bernia','berniab','vin2'],k:'bernia'},
+    {id:'bernia2',n:'Alt de Bèrnia · otra vertiente',d:'Bèrnia por la cara sur, desde la lavanda. Bajada hacia Xaló por sus curvas reales.',s:['-vin2','-berniab','-bernia','-levA'],k:'berniab'},
     {id:'tudons',n:'Port de Tudons',d:'La subida desde Sella, curva a curva, hasta el paso entre montañas.',s:['-ponB','tudons','tudonsb','-v2','-v1'],k:'tudons'},
+    {id:'tudons2',n:'Port de Tudons · otra vertiente',d:'Tudons por la cara sur, desde Villaverde. Bajada hacia Sella por sus curvas reales y final junto al mar.',s:['v1','v2','-tudonsb','-tudons','ponB'],k:'tudonsb'},
     {id:'volcan',n:'Subida al Volcán',d:'Desde el Cabo Este por la lavanda hasta el puerto más duro de la isla. Meta en la cima.',s:['-vin2','-vin1','volcan'],k:'volcan'},
+    {id:'volcan2',n:'Subida al Volcán · otra vertiente',d:'El Volcán por la cara norte, desde la costa. Meta en la cima.',s:['levB','-volcanb'],k:'volcanb'},
     {id:'cara',n:'La otra cara',d:'Rates y Tudons por la otra vertiente: un puerto de 7 km y otro de 9 km, con meta en alto.',s:['ponB','-ratesb','-rates','v2','-tudonsb'],t:'Puertos de 7 y 9 km'},
     {id:'costa',n:'Vuelta a la Isla',d:'La carretera de la costa entera: un repecho detrás de otro, siempre con el mar al lado.',s:['surA','surB','levA','levB','ponA','ponB','so'],t:'Rompepiernas'},
     {id:'reina',n:'Etapa Reina',d:'El Volcán por la cara norte, bajada con herraduras y final rompepiernas por la lavanda.',s:['levB','-volcanb','-volcan','vin1'],t:'Alta montaña'},
     {id:'fondo',n:'Gran Fondo de Rates y Tudons',d:'Coll de Rates y Tudons en una sola etapa, con sus curvas reales y un tramo de costa en medio.',s:['v1','rates','ratesb','-ponB','tudons','tudonsb'],t:'Dos puertos'}];
-  const kmR=k=>{const a=build().R[k];let L=0;for(let i=1;i<a.length;i++)L+=Math.hypot(a[i][0]-a[i-1][0],a[i][1]-a[i-1][1]);const g=a[a.length-1][2]-a[0][2];return`Puerto de ${(L/1000).toFixed(1).replace('.',',')} km al ${(g/L*100).toFixed(1).replace('.',',')} %`};
+  const kmR=k=>{const a=build().R[k];let L=0;for(let i=1;i<a.length;i++)L+=Math.hypot(a[i][0]-a[i-1][0],a[i][1]-a[i-1][1]);const g=Math.abs(a[a.length-1][2]-a[0][2]);return`Puerto de ${(L/1000).toFixed(1).replace('.',',')} km al ${(g/L*100).toFixed(1).replace('.',',')} %`};
   function pts(id){
     const R=build().R;let o=[];
     for(const s of ST.find(x=>x.id===id).s){const a=s[0]==='-'?R[s.slice(1)].slice().reverse():R[s].slice();
@@ -1171,7 +1176,7 @@ async function roamRebuild(){
     if(MODE2D)prep2D(r);else await buildWorld(r);
     const now=roamPos(),oldBase=ROAM.base;route=r;ROAM.base=d0;S.dist=Math.max(0,now-d0);
     for(const b of bots){b.d+=oldBase-d0;if(b.d<0||b.d>r.total-5){b.done=true;b.m.g.visible=false}}
-    ONC.forEach(o=>o.d+=oldBase-d0);trClear();segReset();puReset();camInit=false;BT.lastG=null;S.lastE=null;GH.data=null;
+    ONC.forEach(o=>o.d+=oldBase-d0);trClear();segReset('sigue');puReset();camInit=false;BT.lastG=null;S.lastE=null;GH.data=null;
     drawBases();roamSide();
   }catch(e){console.warn(e)}
   ROAM.busy=false;
@@ -1207,18 +1212,19 @@ function roamPick(j,q){
 }
 function roamKey(s2){const j=roamShown;if(!j||!(ROAM.on||j.stage))return false;const ord=j.opts.map((o,q)=>({o,q})).sort((a,b)=>a.o.ang-b.o.ang);let p=ord.findIndex(x=>x.q===j.pick);p=Math.max(0,Math.min(ord.length-1,p+s2));roamPick(j,ord[p].q);return true}
 /* ---------- cruces de la isla: en cualquier etapa eliges por dónde seguir, y también se puede explorar sin etapa ---------- */
+VW.NOMC={fus:'La Fustera (desde la costa)',vin2:'La Fustera (cara este)',rates:'Coll de Rates (desde Parcent)',ratesb:'Coll de Rates (cara oeste)',bernia:'Alt de Bèrnia (desde Xaló)',berniab:'Alt de Bèrnia (cara sur)',tudons:'Port de Tudons (desde Sella)',tudonsb:'Port de Tudons (cara sur)',volcan:'Puerto del Volcán (cara sur)',volcanb:'Puerto del Volcán (cara norte)'};
 VW.NOM={surA:'Costa Sur',surB:'Costa Sur',levA:'Costa de Levante',levB:'Costa Norte',ponA:'Costa Norte',ponB:'Costa de Poniente',so:'Costa Suroeste',v1:'Carretera de Villaverde',v2:'Valle de Villaverde',fus:'La Fustera',vin1:'Camino de la Lavanda',vin2:'Camino del Cabo',rates:'Coll de Rates',ratesb:'Coll de Rates (cara oeste)',bernia:'Alt de Bèrnia',berniab:'Bèrnia (cara sur)',tudons:'Port de Tudons',tudonsb:'Tudons (cara sur)',volcan:'Puerto del Volcán',volcanb:'Volcán (cara norte)'};
 VW.ENDS={v1:['puerto','vil'],v2:['vil','cru'],fus:['fus','lav'],vin1:['cru','lav'],vin2:['lav','este'],rates:['vil','trates'],ratesb:['trates','oeste'],bernia:['cala','tbernia'],berniab:['tbernia','lav'],tudons:['drag','ttudons'],tudonsb:['ttudons','cru'],volcan:['cru','top'],volcanb:['top','norte'],surA:['puerto','fus'],surB:['fus','este'],levA:['este','cala'],levB:['cala','norte'],ponA:['norte','drag'],ponB:['drag','oeste'],so:['oeste','puerto']};
 // puertos cronometrados: cada uno empieza y acaba donde toca, vayas por la etapa que vayas
 VW.climbs=function(r){
   const B=VW.build(),out=[],X=p=>{const l=VW.ll(p[0],p[1]);return[(l.lon-r.lon0)*r.kx,-(l.lat-r.lat0)*r.kz]};
-  for(const [k,rev] of[['fus'],['rates'],['bernia'],['tudons'],['volcan'],['ratesb',1],['berniab',1],['tudonsb',1],['volcanb',1]]){
+  for(const [k,rev] of[['fus'],['vin2',1],['rates'],['bernia'],['tudons'],['volcan'],['ratesb',1],['berniab',1],['tudonsb',1],['volcanb',1]]){
     const P=B.R[k],A=X(rev?P[P.length-1]:P[0]),Z=X(rev?P[0]:P[P.length-1]),M=X(P[P.length>>1]);let L=0;for(let i=1;i<P.length;i++)L+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);
     const D=(i,q)=>Math.hypot(r.x[i]-q[0],r.z[i]-q[1]);let i0=-1,b=1e9,mid=false;
     for(let i=0;i<r.n;i++){const a=D(i,A);if(a<45&&(i0<0||mid||a<b)){i0=i;b=a;mid=false}else if(i0>=0&&D(i,M)<25)mid=true;
       if(i0>=0&&mid&&D(i,Z)<45){let j=i;while(j+1<r.n&&D(j+1,Z)<D(j,Z))j++;const run=(j-i0)*r.step;if(Math.abs(run-L)<L*.04){let lo=i0;if(rev){let m=1e9;for(let q=i0;q<=j;q++){const v=r.e[q]-.025*q*r.step;if(v<=m){m=v;lo=q}}}
           const len=(j-lo)*r.step,gain=r.e[j]-r.e[lo];let mg=0;for(let q=lo;q<=j;q++)mg=Math.max(mg,r.g[q]);const sc=gain*100;
-          if(gain>40)out.push({d0:lo*r.step,d1:j*r.step,len,gain,avg:gain/len,max:mg,e0:r.e[lo],e1:r.e[j],cat:sc>=80000?'HC':sc>=64000?'Cat. 1':sc>=32000?'Cat. 2':sc>=16000?'Cat. 3':'Cat. 4',name:VW.NOM[k]})}
+          if(gain>40)out.push({d0:lo*r.step,d1:j*r.step,len,gain,avg:gain/len,max:mg,e0:r.e[lo],e1:r.e[j],cat:sc>=80000?'HC':sc>=64000?'Cat. 1':sc>=32000?'Cat. 2':sc>=16000?'Cat. 3':'Cat. 4',name:VW.NOMC[k],k})}
         i0=-1;mid=false;b=1e9;i=j}}}
   return out.sort((a,b)=>a.d0-b.d0);
 };
@@ -2025,7 +2031,7 @@ function bannerMat(txt){
 }
 function buildArches(r){
   const g=new THREE.Group();
-  r.climbs.forEach(c=>{arch(r,c.d0+3,`${c.name.toUpperCase()} · INICIO`,g);arch(r,c.d1,`${c.name.toUpperCase()} · CIMA`,g)});
+  r.climbs.forEach(c=>{arch(r,c.d0+3,`${c.name.replace(/ \(.*/,'').toUpperCase()} · INICIO`,g);arch(r,c.d1,`${c.name.replace(/ \(.*/,'').toUpperCase()} · CIMA`,g)});
   arch(r,8,'SALIDA',g);arch(r,r.total-2,'META',g);return g;
 }
 function arch(r,d,txt,grp){
@@ -2047,7 +2053,7 @@ function genProps(r,T){let RDp=null;
   }
   for(let d=40;d<r.total;d+=90){if(rnd()>.25)continue;const side=rnd()<.5?-1:1,off=8+rnd()*70,p=at(r,d),x=p.x-p.hz*off*side,z=p.z+p.hx*off*side;if(T&&(RDp||(RDp=routeDistFn(r)))(x,z,15)<7)continue;out.push({k:'rock',d,lat:off*side,x,z,y:T?T.h(x,z):p.e,sc:.6+rnd()*1.8,yaw:rnd()*6})}
   for(let k=1;k*1000<r.total-100;k++){const p=at(r,k*1000);out.push({k:'km',d:k*1000,lat:4.7,x:p.x-p.hz*4.7,z:p.z+p.hx*4.7,y:p.e,n:k})}
-  r.climbs.forEach(c=>{out.push({k:'arch',d:c.d0+3,txt:`${c.name.toUpperCase()} · INICIO`});out.push({k:'arch',d:c.d1,txt:`${c.name.toUpperCase()} · CIMA`})});
+  r.climbs.forEach(c=>{out.push({k:'arch',d:c.d0+3,txt:`${c.name.replace(/ \(.*/,'').toUpperCase()} · INICIO`});out.push({k:'arch',d:c.d1,txt:`${c.name.replace(/ \(.*/,'').toUpperCase()} · CIMA`})});
   return out.sort((a,b)=>a.d-b.d);
 }
 function instChunks(items,geo,mat,mfn,cfn,grp,near){
@@ -3441,7 +3447,7 @@ try{if(!localStorage.getItem('r3d_limpia1')){const n=tiemposBorrar();localStorag
 const tramos=c=>tramosDe(route,c);
 function tramosDe(r,c){if(c.tr)return c.tr;const L=c.d1-c.d0,u=L<2500?500:1000,n=Math.max(1,Math.round(L/u));c.tr=[];if(L<1000)return c.tr;
   for(let i=0;i<n;i++){const a=c.d0+(i*u),b=i===n-1?c.d1:c.d0+(i+1)*u;c.tr.push({a,b,g:(at(r,b).e-at(r,a).e)/(b-a)})}return c.tr}
-const trKey=i=>'r3d_tr_'+routeKey()+'_'+i;
+const trKey=i=>'r3d_tr_'+clKey(i);
 function trMe(s,d0,d1,dt){const T=tramos(s.c);s.tt=s.tt||[];
   for(let i=0;i<T.length;i++){if(d0<T[i].b&&d1>=T[i].b){const t=crossT(d0,d1,T[i].b,S.t,dt),ini=i?s.tf&&s.tf[i-1]:s.start;(s.tf=s.tf||[])[i]=t;if(ini==null)continue;
       const v=t-ini,B=s.tb||(s.tb=lsGet(trKey(s.i))||[]),old=B[i];s.tt[i]={t:v,old};if(old==null||v<old){B[i]=Math.round(v*10)/10;lsSet(trKey(s.i),B)}s.tm={i,until:S.t+9}}}}
@@ -3451,9 +3457,11 @@ function trHTML(s){const T=tramos(s.c);if(T.length<2)return'';const k=Math.max(0
    `<span><b class="tn">Tramo ${k+1} de ${T.length} · ${fmt(t.g*100,1)} %</b></span><span>quedan ${fmtD(t.b-S.dist)}${ini!=null?` · ${tfmt(S.t-ini)}`:''}${T[k+1]?` · luego ${fmt(T[k+1].g*100,1)} %`:' · último'}</span>`}
 function trTabla(s){const T=tramos(s.c);if(T.length<2||!s.tt)return'';return `<table class="trt">`+T.map((q,i)=>{const r=s.tt[i];return `<tr><td><i style="background:${gradeCol(q.g)}"></i>${i+1}</td><td>${fmt((q.b-q.a)/1000,1)} km</td><td>${fmt(q.g*100,1)} %</td><td><b>${r?tfmt(r.t):'–'}</b></td><td>${r?(r.old==null?'':r.t<=r.old?'mejor':'+'+tfmt(r.t-r.old)):''}</td></tr>`}).join('')+`</table>`}
 /* ---------- segmentos (subidas cronometradas) ---------- */
-const SEG={list:[],flash:null};
-const segKey=i=>'r3d_seg_'+routeKey()+'_'+i;
-function segReset(){SEG.flash=null;SEG.list=route?route.climbs.map((c,i)=>({c,i,start:null,splits:[],done:null,pb:lsGet(segKey(i)),bots:[]})):[]}
+const SEG={list:[],flash:null,hist:[]};
+const clKey=i=>route.vw&&route.climbs[i]&&route.climbs[i].k?'vw_'+route.climbs[i].k:routeKey()+'_'+i,segKey=i=>'r3d_seg_'+clKey(i);
+function segReset(m){const V=SEG.list;if(m==='nueva')SEG.hist=[];else for(const s of V)if(s.done!=null||s.tt&&s.tt.some(Boolean)&&m!=='sigue')SEG.hist.push(s);
+  SEG.flash=null;SEG.list=route?route.climbs.map((c,i)=>({c,i,start:null,splits:[],done:null,pb:lsGet(segKey(i)),bots:[]})):[]
+  if(m==='sigue')for(const n of SEG.list){const o=V.find(x=>x.c.k&&x.c.k===n.c.k&&x.done==null&&x.start!=null);if(o)for(const k of['start','splits','tf','tt','tb','bots'])n[k]=o[k]}}
 function segMe(d0,d1,dt){
   for(const s of SEG.list){const c=s.c;
     if(s.start==null&&d0<=c.d0&&d1>c.d0){s.start=crossT(d0,d1,c.d0,S.t,dt);s.splits=[]}
@@ -3495,7 +3503,7 @@ function segPanel(){
   el.innerHTML=h;el.classList.toggle('hide',!h||!S.run&&!SEG.flash);
 }
 function segSummaryHTML(){
-  const done=SEG.list.filter(s=>s.done!=null),med=SEG.list.filter(s=>s.done==null&&s.tt&&s.tt.some(Boolean)).map(s=>`<div class="stv" style="margin:6px 0"><b>${esc(s.c.name)}</b> · sin acabar${trTabla(s)}</div>`).join('');if(!done.length)return med?'<h3>Segmentos</h3>'+med:'';
+  const TS=[...SEG.hist,...SEG.list],done=TS.filter(s=>s.done!=null),med=TS.filter(s=>s.done==null&&s.tt&&s.tt.some(Boolean)).map(s=>`<div class="stv" style="margin:6px 0"><b>${esc(s.c.name)}</b> · sin acabar${trTabla(s)}</div>`).join('');if(!done.length)return med?'<h3>Segmentos</h3>'+med:'';
   done.forEach(segRank);
   return `<h3>Segmentos</h3>`+done.map(s=>`<div class="stv${s.isPB?' ok':''}" style="margin:6px 0"><b>${esc(s.c.name)}</b>${s.c.cat?' · '+s.c.cat:''} · ${fmt(s.c.len/1000,1)} km al ${fmt(s.c.avg*100,1)} % — <b>${tfmt(s.done)}</b>${s.isPB?' · mejor marca':s.prevPB?` · tu mejor: ${tfmt(s.prevPB)}`:''} · ${s.rank===1?'<b>KOM</b>':`${s.rank}.º de ${s.of} (KOM: ${esc(s.kom.n)} ${tfmt(s.kom.t)})`}${trTabla(s)}</div>`).join('')+med;
 }
@@ -3962,7 +3970,7 @@ function puPanel(){
 function resetRide(){
   if(route&&route.fwd){const rv=route;route=route.fwd;if(rv._archG)rv._archG.visible=false;if(route._archG)route._archG.visible=true;drawBases();camInit=false}
   Object.assign(S,{p3:[],lm:{q:[],sum:0,acc:0,k:0},uploadedUrl:null,rideId:null,dist:0,odo:0,lap:0,v:0,run:false,t:0,up:0,lastE:null,work:0,rec:[],lastRec:0,done:false,draft:false,uploaded:false});
-  S.gs=[];camInit=false;$('#bGo').textContent='Empezar';$('#bUp').disabled=false;$('#eStrava').classList.add('hide');makeBots();segReset();ghostLoad();puReset();if(WK.w){WK.t0=0;WK.done=false}
+  S.gs=[];camInit=false;$('#bGo').textContent='Empezar';$('#bUp').disabled=false;$('#eStrava').classList.add('hide');makeBots();segReset('nueva');ghostLoad();puReset();if(WK.w){WK.t0=0;WK.done=false}
 }
 function loadRoute(obj){
   if(!obj.roam){ROAM.on=false;$('#jx').classList.add('hide')}
@@ -4211,19 +4219,20 @@ VW.paint=function(m,W,H,T){ // T: píxel -> coordenadas de la isla
   x.putImageData(im,0,0);m.imageSmoothingEnabled=true;m.drawImage(c,0,0,W,H)};
 let vwBg=null;
 function vwOpen(){
-  $('#ovStart').classList.add('hide');$('#ovVW').classList.remove('hide');const L=$('#vwList');if(L.childElementCount)return;
+  $('#ovStart').classList.add('hide');$('#ovVW').classList.remove('hide');const L=$('#vwList');if(L.childElementCount){vwMarcas();return}
   L.innerHTML='<p class="note">Preparando la isla…</p>';
   setTimeout(()=>{L.innerHTML='';const W=300,H=230,k=26500/W,B=VW.build().R;
     if(!vwBg){vwBg=document.createElement('canvas');vwBg.width=W;vwBg.height=H;const m=vwBg.getContext('2d');VW.paint(m,W,H,(i,j)=>[(i-W/2)*k,(j-H/2)*k]);m.strokeStyle='rgba(255,255,255,.5)';m.lineWidth=1.3;for(const a of Object.values(B)){m.beginPath();a.forEach((p,i)=>{const u=W/2+p[0]/k,v=H/2+p[1]/k;i?m.lineTo(u,v):m.moveTo(u,v)});m.stroke()}}
     for(const s of VW.ST){const r=buildRoute(VW.route(s.id),s.n),P=VW.pts(s.id),b=document.createElement('button');b.className='vwc';b.dataset.id=s.id;
-      b.innerHTML=`<canvas width="${W}" height="${H}"></canvas><span class="vwt"><b>${esc(s.n)}</b><em>${esc(s.k?VW.kmR(s.k):s.t)}</em><small>${esc(s.d)}</small><canvas class="vwp" width="320" height="56"></canvas><span class="num">≈ ${hmT(etaT(r,(+set.ftp||200)*.75))} · ${fmt(r.total/1000,1)} km · ${fmt(r.up)} m+ · máx. ${fmt(r.gmax*100)} %</span></span>`;
+      b.innerHTML=`<canvas width="${W}" height="${H}"></canvas><span class="vwt"><b>${esc(s.n)}</b><em>${esc(s.k?VW.kmR(s.k):s.t)}</em>${s.k?`<i class="vwm" data-k="${s.k}"></i>`:''}<small>${esc(s.d)}</small><canvas class="vwp" width="320" height="56"></canvas><span class="num">≈ ${hmT(etaT(r,(+set.ftp||200)*.75))} · ${fmt(r.total/1000,1)} km · ${fmt(r.up)} m+ · máx. ${fmt(r.gmax*100)} %</span></span>`;
       const [c1,c2p]=b.querySelectorAll('canvas'),m=c1.getContext('2d');m.drawImage(vwBg,0,0);m.lineJoin='round';
       const path=()=>{m.beginPath();P.forEach((p,i)=>{const u=W/2+p[0]/k,v=H/2+p[1]/k;i?m.lineTo(u,v):m.moveTo(u,v)});m.stroke()};m.strokeStyle='#fff';m.lineWidth=7;path();m.strokeStyle='#ff5a2b';m.lineWidth=4;path();
       const dot=(p,c)=>{m.fillStyle=c;m.strokeStyle='#fff';m.lineWidth=2.5;m.beginPath();m.arc(W/2+p[0]/k,H/2+p[1]/k,6.5,0,7);m.fill();m.stroke()};dot(P[P.length-1],'#12201a');dot(P[0],'#46d98a');
       const x=c2p.getContext('2d'),hi=Math.max(r.maxE,320);for(let i=0;i<320;i++){const p=at(r,r.total*i/320),h=3+p.e/hi*50;x.fillStyle=gradeCol(p.g);x.fillRect(i,56-h,1.3,h)}
       b.onclick=()=>{$('#ovVW').classList.add('hide');$('#ovStart').classList.remove('hide');loadErr('');loadRoute({name:s.n,src:'isla',pts:VW.route(s.id)})};L.append(b)}
-    {const b=document.createElement('button');b.className='vwc';b.dataset.id='libre';b.innerHTML=`<canvas width="${W}" height="${H}"></canvas><span class="vwt"><b>Explorar la isla</b><em>Sin etapa</em><small>Sales del puerto y en cada cruce eliges por dónde seguir. Sin final: ruedas lo que quieras.</small><span class="num">${fmt(VW.kmRed(),0)} km de carreteras</span></span>`;b.querySelector('canvas').getContext('2d').drawImage(vwBg,0,0);b.onclick=()=>{$('#ovVW').classList.add('hide');$('#ovStart').classList.remove('hide');loadErr('');vwExplore()};L.append(b)}},30);
+    {const b=document.createElement('button');b.className='vwc';b.dataset.id='libre';b.innerHTML=`<canvas width="${W}" height="${H}"></canvas><span class="vwt"><b>Explorar la isla</b><em>Sin etapa</em><small>Sales del puerto y en cada cruce eliges por dónde seguir. Sin final: ruedas lo que quieras.</small><span class="num">${fmt(VW.kmRed(),0)} km de carreteras</span></span>`;b.querySelector('canvas').getContext('2d').drawImage(vwBg,0,0);b.onclick=()=>{$('#ovVW').classList.add('hide');$('#ovStart').classList.remove('hide');loadErr('');vwExplore()};L.append(b)}vwMarcas()},30);
 }
+function vwMarcas(){document.querySelectorAll('.vwm').forEach(e=>{const v=lsGet('r3d_seg_vw_'+e.dataset.k);e.textContent=v?`Tu mejor subida: ${tfmt(v.t)}`:'Aún sin tiempo'})}
 /* ---------- pantalla de la tienda ---------- */
 const SH={tab:'b',id:null,ed:null,ry:-.6,drag:null};
 async function shpInit(){if(SHP.ini)return;SHP.ini=true;let kj=0;try{for(const r of await dbAll('rides'))kj+=+r.kj||0}catch(e){}SHP.tot+=1000+Math.round(kj);shpSave();if(kj>0)toast(`Te he sumado ${fmt(Math.round(kj))} ⚡ por tus rodadas anteriores, y 1.000 ⚡ de bienvenida.`,8000)}
@@ -4546,7 +4555,7 @@ const DPR=Math.min(devicePixelRatio||1,2);
 const QL=[{pr:Math.min(DPR,1.6),sm:1536,far:1100,far3:1500,bots:150,labels:false},{pr:Math.min(DPR,1.6),sm:2048,far:1700,far3:2400,bots:300,labels:true},{pr:Math.min(DPR,1.6),sm:2048,far:2500,far3:4800,bots:500,labels:true},{pr:DPR,sm:3072,far:3400,far3:6800,bots:700,labels:true}];
 const farV=()=>MODE2D?Q.far:route&&route.vw?Math.min(6500,(Q.far3||Q.far)*2):(Q.far3||Q.far);
 // versión: se ve en la pantalla de inicio y avisa si el navegador ha guardado una antigua
-const VER='30-12-2026 12:31';
+const VER='30-12-2026 12:38';
 {const v=$('#verTxt');if(v)v.textContent='Versión '+VER+' · vista '+(MODE2D?'ligera (sin 3D)':'3D');
 if(/github\.io$/.test(location.hostname))setTimeout(async()=>{try{const t=await(await fetch(location.pathname+'?n='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const VER='([^'@]+)'/);if(m&&m[1]!==VER&&v){v.innerHTML='Tienes la versión '+VER+' y ya hay una nueva ('+esc(m[1])+'). ';const b=document.createElement('button');b.className='pri';b.textContent='Actualizar';b.onclick=()=>location.replace(location.pathname+'?v='+Date.now());v.append(b)}}catch(e){}},1500)}
 const QN=['mínima','baja','media','alta'];
